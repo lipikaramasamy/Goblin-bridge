@@ -405,6 +405,31 @@ function resetPlayer() {
   placedBridges.length = 0;
 }
 
+function resolveSurfaceCollisions(prevBottom, halfWidth) {
+  const landingSurfaces = [...platforms, ...placedBridges];
+
+  for (let i = 0; i < landingSurfaces.length; i++) {
+    const surface = landingSurfaces[i];
+    const playerLeft = player.x - halfWidth;
+    const playerRight = player.x + halfWidth;
+    const playerBottom = player.y;
+    const surfaceTop = surface.y;
+
+    const withinSurfaceX = playerRight > surface.x && playerLeft < surface.x + surface.width;
+    const fallingOntoTop = player.vy >= 0 && prevBottom <= surfaceTop + 4 && playerBottom >= surfaceTop;
+
+    if (withinSurfaceX && fallingOntoTop) {
+      player.y = surfaceTop;
+      player.vy = 0;
+      player.isOnGround = true;
+      if (i < platforms.length) {
+        activePlatformIndex = i;
+      }
+      return;
+    }
+  }
+}
+
 function updatePlayer(dt) {
   const halfWidth = player.width / 2;
   const firstPlatform = platforms[0];
@@ -474,28 +499,8 @@ function updatePlayer(dt) {
   player.y += player.vy * dt;
   player.isOnGround = false;
 
-  // Resolve vertical landing on platforms and placed bridges when falling from above
-  const landingSurfaces = [...platforms, ...placedBridges];
-  for (let i = 0; i < landingSurfaces.length; i++) {
-    const surface = landingSurfaces[i];
-    const playerLeft = player.x - halfWidth;
-    const playerRight = player.x + halfWidth;
-    const playerBottom = player.y;
-    const surfaceTop = surface.y;
-
-    const withinSurfaceX = playerRight > surface.x && playerLeft < surface.x + surface.width;
-    const fallingOntoTop = player.vy >= 0 && prevBottom <= surfaceTop + 4 && playerBottom >= surfaceTop;
-
-    if (withinSurfaceX && fallingOntoTop) {
-      player.y = surfaceTop;
-      player.vy = 0;
-      player.isOnGround = true;
-      if (i < platforms.length) {
-        activePlatformIndex = i;
-      }
-      break;
-    }
-  }
+  // Resolve vertical landing on platforms and all placed bridges when falling from above
+  resolveSurfaceCollisions(prevBottom, halfWidth);
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
@@ -570,8 +575,8 @@ function drawBridgePreview() {
   ctx.fillStyle = "#9c6644";
   ctx.fillRect(startX, startY, bridgePreviewLength, plankHeight);
 
-  // Dashed outline to show it is a preview
-  ctx.strokeStyle = "#f4c430";
+  // Dashed outline turns green once the bridge reaches the next platform
+  ctx.strokeStyle = bridgePreviewLength >= MIN_BRIDGE_LENGTH ? "#70e000" : "#f4c430";
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(startX, startY, bridgePreviewLength, plankHeight);
@@ -616,7 +621,7 @@ window.addEventListener("keydown", (e) => {
     keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = true;
-  } else if (e.key === "e" || e.key === "E") {
+  } else if (e.code === "KeyE" || e.key === "e" || e.key === "E") {
     isPreparingBridge = true;
   } else if ((e.code === "Space" || e.key === " ") && !e.repeat) {
     e.preventDefault();
@@ -632,7 +637,7 @@ window.addEventListener("keyup", (e) => {
     keys.left = false;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
-  } else if (e.key === "e" || e.key === "E") {
+  } else if (e.code === "KeyE" || e.key === "e" || e.key === "E") {
     placeBridge();
   }
 });

@@ -435,8 +435,30 @@ const LEVELS = [
   { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 150 }
 ];
 
+const STORAGE_KEY = "goblinBridgeHighestUnlockedLevel";
+
+function loadUnlockedProgress() {
+  try {
+    const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10);
+    if (Number.isInteger(saved) && saved >= 1 && saved <= LEVELS.length) {
+      return saved;
+    }
+  } catch (err) {
+    // Ignore storage errors and default to Level 1
+  }
+  return 1;
+}
+
+function saveUnlockedProgress(level) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(level));
+  } catch (err) {
+    // Ignore storage errors
+  }
+}
+
 let currentLevel = 1;
-let highestUnlockedLevel = 1;
+let highestUnlockedLevel = loadUnlockedProgress();
 let platforms = [...LEVEL_1_PLATFORMS];
 
 // Player state (x is horizontal center, y is bottom/feet position)
@@ -769,8 +791,13 @@ function checkPortalReached() {
     bridgePreviewLength = 0;
 
     if (currentLevel < LEVELS.length) {
-      highestUnlockedLevel = Math.max(highestUnlockedLevel, currentLevel + 1);
+      const nextUnlocked = Math.max(highestUnlockedLevel, currentLevel + 1);
+      if (nextUnlocked !== highestUnlockedLevel) {
+        highestUnlockedLevel = nextUnlocked;
+        saveUnlockedProgress(highestUnlockedLevel);
+      }
     }
+    renderLevelSelect();
 
     const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel >= 2 ? Math.ceil(timeLeft) * 2 : 0);
     score += levelBonus;
@@ -2822,6 +2849,7 @@ function renderLevelSelect() {
 }
 
 function startLevel(level) {
+  if (level < 1 || level > highestUnlockedLevel) return;
   mainMenu.hidden = true;
   levelSelectScreen.hidden = true;
   gameScreen.hidden = false;

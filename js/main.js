@@ -381,6 +381,10 @@ const keys = {
   right: false
 };
 
+let isPreparingBridge = false;
+let bridgePreviewLength = 0;
+let activePlatformIndex = 0;
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -392,6 +396,9 @@ function resetPlayer() {
   player.isOnGround = true;
   keys.left = false;
   keys.right = false;
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
+  activePlatformIndex = 0;
 }
 
 function updatePlayer(dt) {
@@ -464,7 +471,8 @@ function updatePlayer(dt) {
   player.isOnGround = false;
 
   // Resolve vertical landing on both platforms when falling from above
-  for (const p of platforms) {
+  for (let i = 0; i < platforms.length; i++) {
+    const p = platforms[i];
     const playerLeft = player.x - halfWidth;
     const playerRight = player.x + halfWidth;
     const playerBottom = player.y;
@@ -477,8 +485,16 @@ function updatePlayer(dt) {
       player.y = platformTop;
       player.vy = 0;
       player.isOnGround = true;
+      activePlatformIndex = i;
       break;
     }
+  }
+
+  // Update bridge preview length while Spacebar is held
+  if (isPreparingBridge) {
+    bridgePreviewLength = Math.min(bridgePreviewLength + 220 * dt, 300);
+  } else {
+    bridgePreviewLength = 0;
   }
 
   // Keep player within the bottom canvas boundary (without allowing mid-water jumps)
@@ -488,6 +504,31 @@ function updatePlayer(dt) {
   }
 }
 
+// Draw a simple wooden bridge preview near the edge of the current platform
+function drawBridgePreview() {
+  if (!isPreparingBridge || bridgePreviewLength <= 0) return;
+
+  const p = platforms[activePlatformIndex];
+  const plankHeight = 14;
+  const startX = activePlatformIndex === 0 ? p.x + p.width : p.x - bridgePreviewLength;
+  const startY = p.y + 6;
+
+  ctx.save();
+  ctx.globalAlpha = 0.78;
+
+  // Wooden plank preview
+  ctx.fillStyle = "#9c6644";
+  ctx.fillRect(startX, startY, bridgePreviewLength, plankHeight);
+
+  // Dashed outline to show it is a preview
+  ctx.strokeStyle = "#f4c430";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(startX, startY, bridgePreviewLength, plankHeight);
+
+  ctx.restore();
+}
+
 // Draw the complete Level 1 scene
 function drawScene() {
   drawSkyAndClouds();
@@ -495,6 +536,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
   platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
+  drawBridgePreview();
   drawDecorations();
   drawPortal(775, 320);
   drawPlayer(player.x, player.y);
@@ -515,7 +557,7 @@ function gameLoop(timestamp) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-// Keyboard controls: ArrowLeft/A, ArrowRight/D, and Spacebar to jump
+// Keyboard controls: ArrowLeft/A, ArrowRight/D, and Spacebar to jump / preview bridge
 window.addEventListener("keydown", (e) => {
   if (!isGameRunning) return;
 
@@ -523,9 +565,10 @@ window.addEventListener("keydown", (e) => {
     keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = true;
-  } else if ((e.code === "Space" || e.key === " ") && !e.repeat) {
+  } else if (e.code === "Space" || e.key === " ") {
     e.preventDefault();
-    if (player.isOnGround) {
+    isPreparingBridge = true;
+    if (!e.repeat && player.isOnGround) {
       player.vy = player.jumpForce;
       player.isOnGround = false;
     }
@@ -537,12 +580,17 @@ window.addEventListener("keyup", (e) => {
     keys.left = false;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
+  } else if (e.code === "Space" || e.key === " ") {
+    isPreparingBridge = false;
+    bridgePreviewLength = 0;
   }
 });
 
 window.addEventListener("blur", () => {
   keys.left = false;
   keys.right = false;
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
 });
 
 // Menu and screen elements

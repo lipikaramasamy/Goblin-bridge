@@ -163,6 +163,13 @@ main {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
 }
 
+.controls-hint {
+  font-size: 0.9rem;
+  color: #c9decb;
+  text-align: center;
+  letter-spacing: 0.4px;
+}
+
 @media (max-width: 600px) {
   h1 {
     font-size: 1.8rem;

@@ -231,18 +231,66 @@ function drawRock(x, groundY, scale) {
   ctx.fill();
 }
 
+function drawBush(x, groundY, scale = 1) {
+  ctx.fillStyle = "#2d6a4f";
+  ctx.beginPath();
+  ctx.arc(x - 10 * scale, groundY - 6 * scale, 9 * scale, 0, Math.PI * 2);
+  ctx.arc(x + 10 * scale, groundY - 6 * scale, 9 * scale, 0, Math.PI * 2);
+  ctx.arc(x, groundY - 12 * scale, 11 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#40916c";
+  ctx.beginPath();
+  ctx.arc(x, groundY - 14 * scale, 7 * scale, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawLevel1Guidance() {
+  // Welcome, controls, and objective banner for first-time players
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 26, 18, 0.78)";
+  ctx.strokeStyle = "#b88a2e";
+  ctx.lineWidth = 2;
+  ctx.fillRect(195, 14, 510, 66);
+  ctx.strokeRect(195, 14, 510, 66);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f4c430";
+  ctx.font = "bold 16px Georgia, serif";
+  ctx.fillText("Welcome to Goblin Forest!", 450, 35);
+
+  ctx.fillStyle = "#e6efe6";
+  ctx.font = "13px Segoe UI, sans-serif";
+  ctx.fillText("Objective: Cross the bridge and reach the golden gate!", 450, 54);
+
+  ctx.fillStyle = "#b7d1b9";
+  ctx.font = "12px Segoe UI, sans-serif";
+  ctx.fillText("Arrow Keys / WASD to Move  •  Space to Jump  •  Hold E to Build Bridge", 450, 72);
+
+  // Subtle guidance arrow over the river gap until a bridge is placed
+  if (placedBridges.length === 0) {
+    const bob = Math.sin(performance.now() * 0.004) * 4;
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "bold 14px Segoe UI, sans-serif";
+    ctx.fillText("Hold E here to build bridge  →", 420, 285 + bob);
+  }
+  ctx.restore();
+}
+
 function drawDecorations() {
-  // Left platform decorations
-  drawMushroom(72, 320);
-  drawMushroom(265, 320);
+  // Left starting platform bushes, mushrooms, flowers, and rocks
+  drawBush(65, 320, 1.0);
+  drawMushroom(48, 320);
+  drawMushroom(285, 320);
   drawFlower(195, 320, "#ff70a6");
   drawFlower(220, 320, "#ffbe0b");
-  drawRock(245, 320, 1.1);
+  drawRock(255, 320, 1.1);
 
-  // Right platform decorations
-  drawRock(635, 320, 1.2);
-  drawFlower(665, 320, "#9b5de5");
-  drawMushroom(705, 320);
+  // Right goal platform bushes, flowers, mushrooms, and rocks
+  drawBush(610, 320, 1.1);
+  drawRock(565, 320, 1.2);
+  drawFlower(645, 320, "#9b5de5");
+  drawMushroom(685, 320);
   drawFlower(835, 320, "#ff70a6");
 }
 
@@ -358,8 +406,8 @@ function drawMagicalParticles() {
 
 // Level configurations
 const LEVEL_1_PLATFORMS = [
-  { x: 40, y: 320, width: 260, height: 115 },
-  { x: 600, y: 320, width: 260, height: 115 }
+  { x: 30, y: 320, width: 285, height: 115 },
+  { x: 525, y: 320, width: 345, height: 115 }
 ];
 
 const LEVEL_2_PLATFORMS = [
@@ -551,8 +599,8 @@ const keys = {
 
 let isPreparingBridge = false;
 let bridgePreviewLength = 0;
-const MIN_BRIDGE_LENGTH = 300;
-const MAX_BRIDGE_LENGTH = 320;
+const MIN_BRIDGE_LENGTH = 210;
+const MAX_BRIDGE_LENGTH = 280;
 let activePlatformIndex = 0;
 const placedBridges = [];
 
@@ -996,7 +1044,20 @@ function triggerGameOver(message) {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || isLevelCompleted || isGameOver) return;
+  if (isLevelCompleted || isGameOver) return;
+
+  // Beginner-friendly safety respawn in Level 1 without losing lives
+  if (currentLevel === 1) {
+    if (player.y >= 435) {
+      player.x = 135;
+      player.y = 320;
+      player.vx = 0;
+      player.vy = 0;
+      player.isOnGround = true;
+      hasPlayedFallSound = false;
+    }
+    return;
+  }
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -2768,6 +2829,9 @@ function drawScene() {
     drawPlacedBridges();
     drawBridgePreview();
     drawDecorations();
+    if (currentLevel === 1) {
+      drawLevel1Guidance();
+    }
   } else {
     drawRiverRocks();
     platforms.forEach((p) => drawFloatingPlatform(p.x, p.y, p.width, p.height));

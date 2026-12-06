@@ -181,23 +181,62 @@ main {
   z-index: 20;
 }
 
+.celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .modal-card {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 420px;
   padding: 32px 26px;
   text-align: center;
-  background: linear-gradient(180deg, rgba(24, 54, 39, 0.98), rgba(10, 26, 18, 0.99));
+  background: linear-gradient(180deg, rgba(24, 54, 39, 0.96), rgba(10, 26, 18, 0.98));
   border: 3px solid #b88a2e;
   border-radius: 14px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+}
+
+.celebration-emojis {
+  font-size: 1.55rem;
+  letter-spacing: 6px;
+  margin-bottom: 10px;
+  animation: emojiCelebrate 1.6s ease-in-out infinite alternate;
 }
 
 .modal-card h3 {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.75rem;
   color: #f4c430;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 12px rgba(255, 215, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.85);
   margin-bottom: 10px;
+  animation: victoryGlow 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes victoryGlow {
+  from {
+    transform: scale(1);
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.85);
+  }
+  to {
+    transform: scale(1.04);
+    text-shadow: 0 0 22px rgba(255, 235, 120, 0.95), 0 0 36px rgba(255, 165, 0, 0.55);
+  }
+}
+
+@keyframes emojiCelebrate {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-4px);
+  }
 }
 
 .completion-text {

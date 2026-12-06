@@ -820,6 +820,7 @@ function checkPortalReached() {
     }
     nextLevelButton.hidden = currentLevel >= LEVELS.length;
     levelCompleteModal.hidden = false;
+    startCelebration();
   }
 }
 
@@ -2798,14 +2799,200 @@ const instructionsButton = document.getElementById("instructionsButton");
 const soundButton = document.getElementById("soundButton");
 const backButton = document.getElementById("backButton");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
+const celebrationCanvas = document.getElementById("celebrationCanvas");
+const celebrationCtx = celebrationCanvas.getContext("2d");
 const completionTitle = document.getElementById("completionTitle");
 const completionMessageText = document.querySelector(".completion-text");
 const finalScoreText = document.getElementById("finalScoreText");
 const remainingTimeText = document.getElementById("remainingTimeText");
 const nextLevelButton = document.getElementById("nextLevelButton");
+const replayLevelButton = document.getElementById("replayLevelButton");
+const victoryLevelSelectButton = document.getElementById("victoryLevelSelectButton");
 const completionBackButton = document.getElementById("completionBackButton");
 
 let isSoundOn = true;
+
+// Phase 13 Celebration animation state (confetti, party poppers, stars, fireworks)
+const CELEBRATION_COLORS = ["#ffd700", "#ff4d6d", "#4cc9f0", "#70e000", "#c77dff", "#ff9f1c"];
+let celebrationFrameId = null;
+let celebrationActive = false;
+let confettiPieces = [];
+let popperParticles = [];
+let starParticles = [];
+let fireworkParticles = [];
+let fireworkCooldown = 0;
+let lastCelebrationTime = 0;
+
+function resizeCelebrationCanvas() {
+  celebrationCanvas.width = window.innerWidth;
+  celebrationCanvas.height = window.innerHeight;
+}
+
+function spawnPartyPopperBurst(originX, originY, dirX) {
+  for (let i = 0; i < 24; i++) {
+    const speed = 220 + Math.random() * 260;
+    const angle = dirX > 0 ? -Math.PI * (0.15 + Math.random() * 0.32) : -Math.PI * (0.53 + Math.random() * 0.32);
+    popperParticles.push({
+      x: originX,
+      y: originY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 5 + Math.random() * 5,
+      color: CELEBRATION_COLORS[i % CELEBRATION_COLORS.length],
+      life: 1.8 + Math.random() * 0.7
+    });
+  }
+}
+
+function spawnFireworkBurst() {
+  const w = celebrationCanvas.width;
+  const h = celebrationCanvas.height;
+  const cx = w * (0.15 + Math.random() * 0.7);
+  const cy = h * (0.12 + Math.random() * 0.28);
+  const color = CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)];
+  for (let i = 0; i < 18; i++) {
+    const angle = (Math.PI * 2 * i) / 18;
+    const speed = 75 + Math.random() * 90;
+    fireworkParticles.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color,
+      life: 1.0 + Math.random() * 0.4
+    });
+  }
+}
+
+function startCelebration() {
+  stopCelebration();
+  resizeCelebrationCanvas();
+  celebrationActive = true;
+  lastCelebrationTime = 0;
+  fireworkCooldown = 0.25;
+
+  const w = celebrationCanvas.width;
+  const h = celebrationCanvas.height;
+
+  confettiPieces = Array.from({ length: 65 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * -h,
+    w: 7 + Math.random() * 6,
+    h: 4 + Math.random() * 5,
+    vy: 90 + Math.random() * 110,
+    vx: -30 + Math.random() * 60,
+    rot: Math.random() * Math.PI * 2,
+    vRot: -3 + Math.random() * 6,
+    color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)]
+  }));
+
+  starParticles = Array.from({ length: 24 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h * 0.85,
+    r: 2 + Math.random() * 2.5,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  popperParticles = [];
+  fireworkParticles = [];
+  spawnPartyPopperBurst(24, h - 24, 1);
+  spawnPartyPopperBurst(w - 24, h - 24, -1);
+  spawnFireworkBurst();
+
+  celebrationFrameId = requestAnimationFrame(celebrationLoop);
+}
+
+function stopCelebration() {
+  celebrationActive = false;
+  if (celebrationFrameId !== null) {
+    cancelAnimationFrame(celebrationFrameId);
+    celebrationFrameId = null;
+  }
+  celebrationCtx.clearRect(0, 0, celebrationCanvas.width, celebrationCanvas.height);
+}
+
+function celebrationLoop(timestamp) {
+  if (!celebrationActive) return;
+
+  if (lastCelebrationTime === 0) {
+    lastCelebrationTime = timestamp;
+  }
+  const dt = Math.min((timestamp - lastCelebrationTime) / 1000, 0.05);
+  lastCelebrationTime = timestamp;
+
+  const w = celebrationCanvas.width;
+  const h = celebrationCanvas.height;
+  celebrationCtx.clearRect(0, 0, w, h);
+
+  // Sparkling stars
+  for (const s of starParticles) {
+    const alpha = 0.35 + 0.65 * Math.abs(Math.sin(timestamp * 0.003 + s.phase));
+    celebrationCtx.fillStyle = `rgba(255, 243, 176, ${alpha})`;
+    celebrationCtx.beginPath();
+    celebrationCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    celebrationCtx.fill();
+  }
+
+  // Falling colourful confetti
+  for (const c of confettiPieces) {
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    c.rot += c.vRot * dt;
+    if (c.y > h + 20) {
+      c.y = -15;
+      c.x = Math.random() * w;
+    }
+    celebrationCtx.save();
+    celebrationCtx.translate(c.x, c.y);
+    celebrationCtx.rotate(c.rot);
+    celebrationCtx.fillStyle = c.color;
+    celebrationCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    celebrationCtx.restore();
+  }
+
+  // Party popper bursts (left & right)
+  for (let i = popperParticles.length - 1; i >= 0; i--) {
+    const p = popperParticles[i];
+    p.vy += 380 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      popperParticles.splice(i, 1);
+      continue;
+    }
+    celebrationCtx.globalAlpha = Math.min(1, p.life);
+    celebrationCtx.fillStyle = p.color;
+    celebrationCtx.fillRect(p.x, p.y, p.size, p.size);
+  }
+  celebrationCtx.globalAlpha = 1;
+
+  // Small celebratory fireworks
+  fireworkCooldown -= dt;
+  if (fireworkCooldown <= 0) {
+    spawnFireworkBurst();
+    fireworkCooldown = 1.1;
+  }
+  for (let i = fireworkParticles.length - 1; i >= 0; i--) {
+    const f = fireworkParticles[i];
+    f.vy += 90 * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.life -= dt;
+    if (f.life <= 0) {
+      fireworkParticles.splice(i, 1);
+      continue;
+    }
+    celebrationCtx.globalAlpha = Math.max(0, f.life);
+    celebrationCtx.fillStyle = f.color;
+    celebrationCtx.beginPath();
+    celebrationCtx.arc(f.x, f.y, 3, 0, Math.PI * 2);
+    celebrationCtx.fill();
+  }
+  celebrationCtx.globalAlpha = 1;
+
+  celebrationFrameId = requestAnimationFrame(celebrationLoop);
+}
 
 function renderLevelSelect() {
   levelGrid.innerHTML = "";
@@ -2850,6 +3037,7 @@ function renderLevelSelect() {
 
 function startLevel(level) {
   if (level < 1 || level > highestUnlockedLevel) return;
+  stopCelebration();
   mainMenu.hidden = true;
   levelSelectScreen.hidden = true;
   gameScreen.hidden = false;
@@ -2863,6 +3051,7 @@ function startLevel(level) {
 }
 
 function returnToMainMenu() {
+  stopCelebration();
   isGameRunning = false;
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
@@ -2874,6 +3063,19 @@ function returnToMainMenu() {
   mainMenu.hidden = false;
 }
 
+function openLevelSelectFromVictory() {
+  stopCelebration();
+  isGameRunning = false;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  levelCompleteModal.hidden = true;
+  gameScreen.hidden = true;
+  renderLevelSelect();
+  levelSelectScreen.hidden = false;
+}
+
 // PLAY GAME: hide menu, show game screen, and start Level 1
 playButton.addEventListener("click", () => startLevel(1));
 
@@ -2881,6 +3083,10 @@ playButton.addEventListener("click", () => startLevel(1));
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
 levelSelectBackButton.addEventListener("click", returnToMainMenu);
+
+// REPLAY LEVEL & BACK TO LEVEL SELECTION from victory modal
+replayLevelButton.addEventListener("click", () => startLevel(currentLevel));
+victoryLevelSelectButton.addEventListener("click", openLevelSelectFromVictory);
 
 // NEXT LEVEL: advance Level 1 through Level 10
 nextLevelButton.addEventListener("click", () => {

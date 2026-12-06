@@ -411,9 +411,9 @@ const LEVEL_1_PLATFORMS = [
 ];
 
 const LEVEL_2_PLATFORMS = [
-  { x: 30, y: 320, width: 160, height: 30 },
-  { x: 360, y: 320, width: 160, height: 30 },
-  { x: 700, y: 320, width: 170, height: 30 }
+  { x: 25, y: 330, width: 145, height: 34 },
+  { x: 375, y: 330, width: 135, height: 34 },
+  { x: 635, y: 290, width: 235, height: 34 }
 ];
 
 const LEVEL_3_PLATFORMS = [
@@ -472,7 +472,7 @@ const LEVEL_10_PLATFORMS = [
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
-  { id: 2, name: "Broken River", difficulty: "Medium", timer: 55 },
+  { id: 2, name: "Mystic Cave", difficulty: "Medium", timer: 60 },
   { id: 3, name: "Crystal Cave", difficulty: "Hard", timer: 65 },
   { id: 4, name: "Goblin Village", difficulty: "Hard", timer: 75 },
   { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
@@ -613,11 +613,11 @@ let lives = 3;
 let timeLeft = 55;
 let elapsedTime = 0;
 
-// Level 2 moving obstacles near the river gaps
+// Level 2 moving cave obstacle and moving stone platform
 const obstacles = [
-  { x: 275, y: 310, baseY: 305, range: 65, speed: 2.3, phase: 0, radius: 14 },
-  { x: 610, y: 310, baseY: 305, range: 70, speed: 2.7, phase: Math.PI, radius: 14 }
+  { x: 272, y: 295, baseY: 295, range: 60, speed: 2.0, phase: 0, radius: 13 }
 ];
+const caveMovingPlatform = { x: 535, y: 310, width: 75, height: 22, baseY: 310, range: 26, speed: 1.6, prevY: 310 };
 
 // Level 3 crystal obstacles (moving crystal shards + middle-platform crystal spike)
 const crystalObstacles = [
@@ -716,11 +716,13 @@ function resetPlayer(level = 1) {
     timeLeft = 55;
   } else if (level === 2) {
     platforms = [...LEVEL_2_PLATFORMS];
-    player.x = 85;
-    player.y = 320;
+    player.x = 70;
+    player.y = 330;
     PORTAL.x = 815;
-    PORTAL.y = 320;
-    timeLeft = 55;
+    PORTAL.y = 290;
+    timeLeft = 60;
+    caveMovingPlatform.y = caveMovingPlatform.baseY;
+    caveMovingPlatform.prevY = caveMovingPlatform.baseY;
   } else if (level === 3) {
     platforms = [...LEVEL_3_PLATFORMS];
     player.x = 80;
@@ -828,7 +830,9 @@ function resetPlayer(level = 1) {
 
 function resolveSurfaceCollisions(prevBottom, halfWidth) {
   let landingSurfaces = [...platforms, ...placedBridges];
-  if (currentLevel === 8) {
+  if (currentLevel === 2) {
+    landingSurfaces = [...platforms, ...placedBridges, caveMovingPlatform];
+  } else if (currentLevel === 8) {
     landingSurfaces = [...platforms, ...placedBridges, skyMovingPlatform];
   } else if (currentLevel === 9) {
     landingSurfaces = [...platforms, ...placedBridges, templeMovingPlatform];
@@ -862,6 +866,9 @@ function getRequiredBridgeLength() {
   if (currentLevel === 1) {
     return MIN_BRIDGE_LENGTH;
   }
+  if (currentLevel === 2) {
+    return activePlatformIndex === 0 ? 205 : 9999;
+  }
   if (currentLevel === 8) {
     if (activePlatformIndex === 0) return 205;
     if (activePlatformIndex === 2) return 200;
@@ -884,7 +891,7 @@ function getRequiredBridgeLength() {
 
 function getMaxBridgeLength() {
   if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
-  if (currentLevel === 2) return 220;
+  if (currentLevel === 2) return 245;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
   if (currentLevel === 5) return 185;
@@ -995,7 +1002,7 @@ function checkPortalReached() {
 
 function respawnActiveLevelPlayer() {
   if (currentLevel === 2) {
-    player.x = 85;
+    player.x = 70;
   } else if (currentLevel === 3) {
     player.x = 80;
   } else if (currentLevel === 4) {
@@ -1363,7 +1370,8 @@ function updatePlayer(dt) {
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
     const noBridgeHere =
-      (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) ||
+      (currentLevel === 2 && activePlatformIndex !== 0) ||
+      (currentLevel >= 3 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) ||
       ((currentLevel === 8 || currentLevel === 9) &&
         (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1)) ||
       (currentLevel === 10 &&
@@ -2713,8 +2721,64 @@ function drawUltimateGoldenPortal(x, groundY) {
   ctx.fill();
 }
 
+function drawLevel2MysticCave() {
+  drawCaveBackground();
+
+  // Extra glowing crystals & atmospheric cave lighting
+  drawCrystalCluster(45, 330, 0.75, "#4cc9f0", "rgba(76, 201, 240, 0.45)", false);
+  drawCrystalCluster(475, 330, 0.8, "#9d4edd", "rgba(157, 78, 221, 0.45)", false);
+  drawCrystalCluster(735, 290, 0.85, "#4cc9f0", "rgba(76, 201, 240, 0.45)", false);
+
+  platforms.forEach((p) => drawRockyPlatform(p.x, p.y, p.width, p.height));
+  drawRockyPlatform(caveMovingPlatform.x, caveMovingPlatform.y, caveMovingPlatform.width, caveMovingPlatform.height);
+
+  // Cave rocks & glowing mushrooms on platforms
+  drawRock(125, 330, 1.0);
+  drawGlowingSwampMushroom(405, 330, "#4cc9f0");
+  drawRock(665, 290, 1.1);
+  drawGlowingSwampMushroom(700, 290, "#9d4edd");
+
+  drawPlacedBridges();
+  drawBridgePreview();
+  drawObstacles();
+
+  // Welcome, objective, and guidance banner
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 7, 24, 0.78)";
+  ctx.strokeStyle = "#9d4edd";
+  ctx.lineWidth = 2;
+  ctx.fillRect(210, 14, 480, 50);
+  ctx.strokeRect(210, 14, 480, 50);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#4cc9f0";
+  ctx.font = "bold 16px Georgia, serif";
+  ctx.fillText("Welcome to Mystic Cave!", 450, 35);
+
+  ctx.fillStyle = "#e6efe6";
+  ctx.font = "13px Segoe UI, sans-serif";
+  ctx.fillText("Objective: Cross the mysterious cave and reach the magical portal!", 450, 54);
+
+  if (placedBridges.length === 0) {
+    const bob = Math.sin(performance.now() * 0.004) * 4;
+    ctx.fillStyle = "#72efdd";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.fillText("Hold E to build cave bridge  →", 272, 275 + bob);
+  }
+  ctx.restore();
+
+  drawPortal(PORTAL.x, PORTAL.y);
+  drawPlayer(player.x, player.y);
+  drawMagicalParticles();
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 2) {
+    drawLevel2MysticCave();
+    return;
+  }
+
   if (currentLevel === 10) {
     drawShadowKingdomBackground();
     platforms.forEach((p) => drawShadowPlatform(p.x, p.y, p.width, p.height));
@@ -2856,9 +2920,23 @@ function gameLoop(timestamp) {
 
   if (currentLevel >= 2 && !isLevelCompleted && !isGameOver) {
     elapsedTime += dt;
-    if (currentLevel === 2 || currentLevel === 3) {
-      const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
-      for (const obs of activeObstacles) {
+    if (currentLevel === 2) {
+      for (const obs of obstacles) {
+        obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
+      caveMovingPlatform.prevY = caveMovingPlatform.y;
+      caveMovingPlatform.y =
+        caveMovingPlatform.baseY + Math.sin(elapsedTime * caveMovingPlatform.speed) * caveMovingPlatform.range;
+      const onCaveMover =
+        player.isOnGround &&
+        player.x + player.width / 2 > caveMovingPlatform.x &&
+        player.x - player.width / 2 < caveMovingPlatform.x + caveMovingPlatform.width &&
+        Math.abs(player.y - caveMovingPlatform.prevY) <= 6;
+      if (onCaveMover) {
+        player.y += caveMovingPlatform.y - caveMovingPlatform.prevY;
+      }
+    } else if (currentLevel === 3) {
+      for (const obs of crystalObstacles) {
         obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
       }
     } else if (currentLevel === 4) {

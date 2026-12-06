@@ -387,7 +387,22 @@ const LEVEL_5_PLATFORMS = [
   { x: 775, y: 325, width: 105, height: 110 }
 ];
 
+// Level metadata for all 10 levels
+const LEVELS = [
+  { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
+  { id: 2, name: "Broken River", difficulty: "Medium", timer: 55 },
+  { id: 3, name: "Crystal Cave", difficulty: "Hard", timer: 65 },
+  { id: 4, name: "Goblin Village", difficulty: "Hard", timer: 75 },
+  { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
+  { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 75 },
+  { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 80 },
+  { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 85 },
+  { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 90 },
+  { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 95 }
+];
+
 let currentLevel = 1;
+let highestUnlockedLevel = 1;
 let platforms = [...LEVEL_1_PLATFORMS];
 
 // Player state (x is horizontal center, y is bottom/feet position)
@@ -462,23 +477,11 @@ let animationFrameId = null;
 let lastTimestamp = 0;
 
 function updateHud() {
-  if (currentLevel === 1) {
-    levelTitle.textContent = "Level 1 - Forest Entrance";
+  const levelInfo = LEVELS[currentLevel - 1];
+  levelTitle.textContent = `Level ${currentLevel} - ${levelInfo.name}`;
+  if (levelInfo.timer === null) {
     hudTimer.hidden = true;
-  } else if (currentLevel === 2) {
-    levelTitle.textContent = "Level 2 - Broken River";
-    hudTimer.hidden = false;
-    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
-  } else if (currentLevel === 3) {
-    levelTitle.textContent = "Level 3 - Crystal Cave";
-    hudTimer.hidden = false;
-    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
-  } else if (currentLevel === 4) {
-    levelTitle.textContent = "Level 4 - Goblin Village";
-    hudTimer.hidden = false;
-    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
   } else {
-    levelTitle.textContent = "Level 5 - Goblin Fortress";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
   }
@@ -489,13 +492,14 @@ function updateHud() {
 
 function resetPlayer(level = 1) {
   currentLevel = level;
-  if (level === 1) {
+  const levelInfo = LEVELS[level - 1];
+  if (level === 1 || level >= 6) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
     PORTAL.x = 775;
     PORTAL.y = 320;
-    timeLeft = 55;
+    timeLeft = levelInfo.timer || 55;
   } else if (level === 2) {
     platforms = [...LEVEL_2_PLATFORMS];
     player.x = 85;
@@ -576,7 +580,7 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1) {
+  if (currentLevel === 1 || currentLevel >= 6) {
     return MIN_BRIDGE_LENGTH;
   }
   const current = platforms[activePlatformIndex];
@@ -585,7 +589,7 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1 || currentLevel >= 6) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
@@ -594,7 +598,7 @@ function getMaxBridgeLength() {
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1) {
+  if (currentLevel === 1 || currentLevel >= 6) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -616,11 +620,22 @@ function checkPortalReached() {
     isPreparingBridge = false;
     bridgePreviewLength = 0;
 
+    if (currentLevel < LEVELS.length) {
+      highestUnlockedLevel = Math.max(highestUnlockedLevel, currentLevel + 1);
+    }
+
     const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel >= 2 ? Math.ceil(timeLeft) * 2 : 0);
     score += levelBonus;
     updateHud();
 
-    completionTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
+    if (currentLevel === LEVELS.length) {
+      completionTitle.textContent = "FINAL VICTORY! ALL 10 LEVELS COMPLETED!";
+      completionMessageText.textContent = "You conquered Shadow Kingdom and saved the realm!";
+    } else {
+      completionTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
+      completionMessageText.textContent = "You reached the Golden Portal safely!";
+    }
+
     finalScoreText.textContent = `Final Score: ${score}`;
     if (currentLevel >= 2) {
       remainingTimeText.hidden = false;
@@ -628,7 +643,7 @@ function checkPortalReached() {
     } else {
       remainingTimeText.hidden = true;
     }
-    nextLevelButton.hidden = currentLevel === 5;
+    nextLevelButton.hidden = currentLevel >= LEVELS.length;
     levelCompleteModal.hidden = false;
   }
 }
@@ -653,7 +668,7 @@ function respawnActiveLevelPlayer() {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || isLevelCompleted) return;
+  if (currentLevel < 2 || currentLevel >= 6 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -822,7 +837,7 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    if (currentLevel >= 2 && activePlatformIndex >= platforms.length - 1) {
+    if (currentLevel >= 2 && currentLevel <= 5 && activePlatformIndex >= platforms.length - 1) {
       bridgePreviewLength = 0;
     } else {
       bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
@@ -1479,7 +1494,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
 
-  if (currentLevel === 1) {
+  if (currentLevel === 1 || currentLevel >= 6) {
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
@@ -1536,8 +1551,7 @@ function gameLoop(timestamp) {
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateHud();
-      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village", 5: "Goblin Fortress" };
-      alert(`Time's up! Try ${levelNames[currentLevel]} again.`);
+      alert(`Time's up! Try ${LEVELS[currentLevel - 1].name} again.`);
       resetPlayer(currentLevel);
       lastTimestamp = 0;
     } else {
@@ -1588,6 +1602,9 @@ window.addEventListener("blur", () => {
 
 // Menu and screen elements
 const mainMenu = document.getElementById("mainMenu");
+const levelSelectScreen = document.getElementById("levelSelectScreen");
+const levelGrid = document.getElementById("levelGrid");
+const levelSelectBackButton = document.getElementById("levelSelectBackButton");
 const gameScreen = document.getElementById("gameScreen");
 const levelTitle = document.getElementById("levelTitle");
 const hudScore = document.getElementById("hudScore");
@@ -1600,6 +1617,7 @@ const soundButton = document.getElementById("soundButton");
 const backButton = document.getElementById("backButton");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const completionTitle = document.getElementById("completionTitle");
+const completionMessageText = document.querySelector(".completion-text");
 const finalScoreText = document.getElementById("finalScoreText");
 const remainingTimeText = document.getElementById("remainingTimeText");
 const nextLevelButton = document.getElementById("nextLevelButton");
@@ -1607,8 +1625,38 @@ const completionBackButton = document.getElementById("completionBackButton");
 
 let isSoundOn = true;
 
+function renderLevelSelect() {
+  levelGrid.innerHTML = "";
+  for (const lvl of LEVELS) {
+    const unlocked = lvl.id <= highestUnlockedLevel;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level-card-btn";
+    btn.disabled = !unlocked;
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "level-card-title";
+    titleSpan.textContent = `Level ${lvl.id}: ${lvl.name}`;
+
+    const metaSpan = document.createElement("span");
+    metaSpan.className = "level-card-meta";
+    metaSpan.textContent = unlocked
+      ? `Difficulty: ${lvl.difficulty}`
+      : `Difficulty: ${lvl.difficulty} • Locked`;
+
+    btn.appendChild(titleSpan);
+    btn.appendChild(metaSpan);
+
+    if (unlocked) {
+      btn.addEventListener("click", () => startLevel(lvl.id));
+    }
+    levelGrid.appendChild(btn);
+  }
+}
+
 function startLevel(level) {
   mainMenu.hidden = true;
+  levelSelectScreen.hidden = true;
   gameScreen.hidden = false;
   resetPlayer(level);
   lastTimestamp = 0;
@@ -1626,6 +1674,7 @@ function returnToMainMenu() {
     animationFrameId = null;
   }
   levelCompleteModal.hidden = true;
+  levelSelectScreen.hidden = true;
   gameScreen.hidden = true;
   mainMenu.hidden = false;
 }
@@ -1636,23 +1685,20 @@ playButton.addEventListener("click", () => startLevel(1));
 // BACK TO MENU: stop game loop, hide game screen, and return to main menu
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
+levelSelectBackButton.addEventListener("click", returnToMainMenu);
 
-// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3 -> Level 4 -> Level 5
+// NEXT LEVEL: advance Level 1 through Level 10
 nextLevelButton.addEventListener("click", () => {
-  if (currentLevel === 1) {
-    startLevel(2);
-  } else if (currentLevel === 2) {
-    startLevel(3);
-  } else if (currentLevel === 3) {
-    startLevel(4);
-  } else if (currentLevel === 4) {
-    startLevel(5);
+  if (currentLevel < LEVELS.length) {
+    startLevel(currentLevel + 1);
   }
 });
 
-// SELECT LEVEL: temporary Coming Soon message
+// SELECT LEVEL: open 10-level selection screen
 levelButton.addEventListener("click", () => {
-  alert("Coming Soon! Level selection will be available in a future update.");
+  renderLevelSelect();
+  mainMenu.hidden = true;
+  levelSelectScreen.hidden = false;
 });
 
 // HOW TO PLAY: display basic game instructions

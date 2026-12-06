@@ -1,21 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Goblin Bridge</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header>
-    <h1>Goblin Bridge</h1>
-    <p>Build Bridges. Cross the Goblin Territory!</p>
-  </header>
 
-  <main>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Goblin Bridge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- Main Menu -->
+  <div id="mainMenu" class="main-menu">
+
+    <div class="menu-content">
+
+      <h1>GOBLIN BRIDGE</h1>
+
+      <p class="subtitle">THE LOST KINGDOM</p>
+
+      <p class="description">
+        Cross the magical forest.
+        Build bridges. Complete challenges.
+      </p>
+
+      <button id="playButton">PLAY GAME</button>
+
+      <button id="levelButton">SELECT LEVEL</button>
+
+      <button id="instructionsButton">HOW TO PLAY</button>
+
+      <button id="soundButton">SOUND: ON</button>
+
+    </div>
+
+  </div>
+
+  <!-- Game Screen -->
+  <div id="gameScreen" class="game-screen" hidden>
+
+    <div class="game-hud">
+      <h2 id="levelTitle">Level 1 - Forest Entrance</h2>
+      <div class="hud-stats" aria-label="Level Status">
+        <span class="hud-badge">Planks: 5</span>
+        <span class="hud-badge">Lives: ♥ ♥ ♥</span>
+        <span class="hud-badge">Goal: Golden Portal</span>
+      </div>
+    </div>
+
     <canvas id="gameCanvas" width="900" height="500"></canvas>
-  </main>
+
+    <button id="backButton">BACK TO MENU</button>
+
+  </div>
 
   <script src="js/main.js"></script>
+
 </body>
+
 </html>

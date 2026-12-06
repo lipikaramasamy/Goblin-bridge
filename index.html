@@ -32,8 +32,50 @@
 
       <button id="soundButton">SOUND: ON</button>
 
+      <button id="settingsButton">SETTINGS</button>
+
     </div>
 
+  </div>
+
+  <!-- Settings Screen -->
+  <div id="settingsScreen" class="settings-screen" hidden>
+    <div class="level-select-card settings-card">
+      <h2>GAME SETTINGS</h2>
+      <p class="subtitle">Customize audio, display, and saved progress</p>
+
+      <div class="settings-list">
+        <div class="setting-row">
+          <label for="masterSoundToggle">Master Sound</label>
+          <button type="button" id="masterSoundToggle" class="settings-toggle-btn">ON</button>
+        </div>
+
+        <div class="setting-row">
+          <label for="bgMusicToggle">Background Music</label>
+          <button type="button" id="bgMusicToggle" class="settings-toggle-btn">ON</button>
+        </div>
+
+        <div class="setting-row">
+          <label for="musicVolumeSlider">Music Volume (<span id="musicVolumeValue">70%</span>)</label>
+          <input type="range" id="musicVolumeSlider" min="0" max="100" value="70" />
+        </div>
+
+        <div class="setting-row">
+          <label for="sfxVolumeSlider">Sound Effects Volume (<span id="sfxVolumeValue">80%</span>)</label>
+          <input type="range" id="sfxVolumeSlider" min="0" max="100" value="80" />
+        </div>
+
+        <div class="setting-row">
+          <label for="fullscreenToggle">Fullscreen Mode</label>
+          <button type="button" id="fullscreenToggle" class="settings-toggle-btn">OFF</button>
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button type="button" id="resetProgressButton" class="danger-btn">Reset Game Progress</button>
+        <button type="button" id="settingsBackButton">Back to Main Menu</button>
+      </div>
+    </div>
   </div>
 
   <!-- Level Select Screen -->

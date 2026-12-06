@@ -437,6 +437,49 @@ const LEVELS = [
 
 const STORAGE_KEY = "goblinBridgeHighestUnlockedLevel";
 const LEVEL_RECORDS_KEY = "goblinBridgeLevelRecords";
+const SETTINGS_KEY = "goblinBridgeSettings";
+
+function loadSettings() {
+  const defaults = {
+    masterSound: true,
+    musicEnabled: true,
+    musicVolume: 0.7,
+    sfxVolume: 0.8
+  };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          masterSound: typeof parsed.masterSound === "boolean" ? parsed.masterSound : defaults.masterSound,
+          musicEnabled: typeof parsed.musicEnabled === "boolean" ? parsed.musicEnabled : defaults.musicEnabled,
+          musicVolume:
+            typeof parsed.musicVolume === "number" && parsed.musicVolume >= 0 && parsed.musicVolume <= 1
+              ? parsed.musicVolume
+              : defaults.musicVolume,
+          sfxVolume:
+            typeof parsed.sfxVolume === "number" && parsed.sfxVolume >= 0 && parsed.sfxVolume <= 1
+              ? parsed.sfxVolume
+              : defaults.sfxVolume
+        };
+      }
+    }
+  } catch (err) {
+    // Fallback to defaults if localStorage is unavailable
+  }
+  return defaults;
+}
+
+function saveSettings(settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (err) {
+    // Ignore storage errors
+  }
+}
+
+const gameSettings = loadSettings();
 
 function loadUnlockedProgress() {
   try {
@@ -2921,6 +2964,17 @@ const playButton = document.getElementById("playButton");
 const levelButton = document.getElementById("levelButton");
 const instructionsButton = document.getElementById("instructionsButton");
 const soundButton = document.getElementById("soundButton");
+const settingsButton = document.getElementById("settingsButton");
+const settingsScreen = document.getElementById("settingsScreen");
+const masterSoundToggle = document.getElementById("masterSoundToggle");
+const bgMusicToggle = document.getElementById("bgMusicToggle");
+const musicVolumeSlider = document.getElementById("musicVolumeSlider");
+const musicVolumeValue = document.getElementById("musicVolumeValue");
+const sfxVolumeSlider = document.getElementById("sfxVolumeSlider");
+const sfxVolumeValue = document.getElementById("sfxVolumeValue");
+const fullscreenToggle = document.getElementById("fullscreenToggle");
+const resetProgressButton = document.getElementById("resetProgressButton");
+const settingsBackButton = document.getElementById("settingsBackButton");
 const backButton = document.getElementById("backButton");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const celebrationCanvas = document.getElementById("celebrationCanvas");
@@ -2945,7 +2999,7 @@ const resumeButton = document.getElementById("resumeButton");
 const pauseRestartButton = document.getElementById("pauseRestartButton");
 const pauseBackButton = document.getElementById("pauseBackButton");
 
-let isSoundOn = true;
+let isSoundOn = gameSettings.masterSound;
 
 // Phase 17: Web Audio API Sound Effects & Fantasy Background Music
 let audioCtx = null;
@@ -2974,8 +3028,12 @@ function ensureAudioContext() {
   return audioCtx;
 }
 
-function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.2, delay = 0) {
+function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.2, delay = 0, channel = "sfx") {
   if (!isSoundOn) return;
+  const channelVolume = channel === "music" ? gameSettings.musicVolume : gameSettings.sfxVolume;
+  const effectiveVolume = volume * channelVolume;
+  if (effectiveVolume <= 0.001) return;
+
   const ctxAudio = ensureAudioContext();
   if (!ctxAudio || !masterGain) return;
 
@@ -2989,7 +3047,7 @@ function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.2, del
   }
 
   gain.gain.setValueAtTime(0.001, start);
-  gain.gain.linearRampToValueAtTime(volume, start + 0.015);
+  gain.gain.linearRampToValueAtTime(effectiveVolume, start + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 
   osc.connect(gain);
@@ -3032,13 +3090,13 @@ function playGameOverSound() {
 }
 
 function startBgMusic() {
-  if (!isSoundOn || bgMusicInterval !== null) return;
+  if (!isSoundOn || !gameSettings.musicEnabled || bgMusicInterval !== null) return;
   ensureAudioContext();
   bgMusicInterval = setInterval(() => {
-    if (!isSoundOn || !isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
+    if (!isSoundOn || !gameSettings.musicEnabled || !isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
     const freq = BG_MELODY_FREQS[bgNoteIndex % BG_MELODY_FREQS.length];
     bgNoteIndex += 1;
-    playTone(freq, freq, 0.26, "sine", 0.045);
+    playTone(freq, freq, 0.26, "sine", 0.055, 0, "music");
   }, 340);
 }
 
@@ -3306,6 +3364,7 @@ function startLevel(level) {
   stopBgMusic();
   mainMenu.hidden = true;
   levelSelectScreen.hidden = true;
+  settingsScreen.hidden = true;
   gameScreen.hidden = false;
   resetPlayer(level);
   lastTimestamp = 0;
@@ -3331,6 +3390,7 @@ function returnToMainMenu() {
   gameOverModal.hidden = true;
   pauseModal.hidden = true;
   levelSelectScreen.hidden = true;
+  settingsScreen.hidden = true;
   gameScreen.hidden = true;
   mainMenu.hidden = false;
 }
@@ -3398,10 +3458,33 @@ instructionsButton.addEventListener("click", () => {
   );
 });
 
-// SOUND: toggle between ON and OFF text and mute/unmute audio
-soundButton.addEventListener("click", () => {
-  isSoundOn = !isSoundOn;
+function syncSettingsUI() {
   soundButton.textContent = isSoundOn ? "SOUND: ON" : "SOUND: OFF";
+  masterSoundToggle.textContent = isSoundOn ? "ON" : "OFF";
+  masterSoundToggle.classList.toggle("off", !isSoundOn);
+
+  bgMusicToggle.textContent = gameSettings.musicEnabled ? "ON" : "OFF";
+  bgMusicToggle.classList.toggle("off", !gameSettings.musicEnabled);
+
+  const musicPct = Math.round(gameSettings.musicVolume * 100);
+  musicVolumeSlider.value = String(musicPct);
+  musicVolumeValue.textContent = `${musicPct}%`;
+
+  const sfxPct = Math.round(gameSettings.sfxVolume * 100);
+  sfxVolumeSlider.value = String(sfxPct);
+  sfxVolumeValue.textContent = `${sfxPct}%`;
+
+  const isFs = Boolean(document.fullscreenElement);
+  fullscreenToggle.textContent = isFs ? "ON" : "OFF";
+  fullscreenToggle.classList.toggle("off", !isFs);
+}
+
+function setMasterSound(enabled) {
+  isSoundOn = enabled;
+  gameSettings.masterSound = enabled;
+  saveSettings(gameSettings);
+  syncSettingsUI();
+
   if (masterGain && audioCtx) {
     masterGain.gain.setValueAtTime(isSoundOn ? 0.6 : 0, audioCtx.currentTime);
   }
@@ -3410,4 +3493,70 @@ soundButton.addEventListener("click", () => {
   } else if (isGameRunning && !isPaused && !isLevelCompleted && !isGameOver) {
     startBgMusic();
   }
+}
+
+// SOUND: toggle between ON and OFF text and mute/unmute audio
+soundButton.addEventListener("click", () => setMasterSound(!isSoundOn));
+
+// SETTINGS SCREEN navigation and controls
+settingsButton.addEventListener("click", () => {
+  syncSettingsUI();
+  mainMenu.hidden = true;
+  settingsScreen.hidden = false;
 });
+
+settingsBackButton.addEventListener("click", returnToMainMenu);
+masterSoundToggle.addEventListener("click", () => setMasterSound(!isSoundOn));
+
+bgMusicToggle.addEventListener("click", () => {
+  gameSettings.musicEnabled = !gameSettings.musicEnabled;
+  saveSettings(gameSettings);
+  syncSettingsUI();
+  if (!gameSettings.musicEnabled) {
+    stopBgMusic();
+  } else if (isSoundOn && isGameRunning && !isPaused && !isLevelCompleted && !isGameOver) {
+    startBgMusic();
+  }
+});
+
+musicVolumeSlider.addEventListener("input", () => {
+  gameSettings.musicVolume = Number(musicVolumeSlider.value) / 100;
+  saveSettings(gameSettings);
+  syncSettingsUI();
+});
+
+sfxVolumeSlider.addEventListener("input", () => {
+  gameSettings.sfxVolume = Number(sfxVolumeSlider.value) / 100;
+  saveSettings(gameSettings);
+  syncSettingsUI();
+});
+
+fullscreenToggle.addEventListener("click", () => {
+  if (!document.fullscreenElement) {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+});
+
+document.addEventListener("fullscreenchange", syncSettingsUI);
+
+resetProgressButton.addEventListener("click", () => {
+  const confirmed = confirm(
+    "Reset all saved game progress? This will lock Levels 2–10 and clear your saved best scores and stars. Your settings will be kept."
+  );
+  if (!confirmed) return;
+
+  highestUnlockedLevel = 1;
+  saveUnlockedProgress(1);
+  Object.keys(levelRecords).forEach((k) => delete levelRecords[k]);
+  saveLevelRecords(levelRecords);
+  score = 0;
+  renderLevelSelect();
+  alert("Game progress has been reset.");
+});
+
+// Initialize settings UI from localStorage on page load
+syncSettingsUI();

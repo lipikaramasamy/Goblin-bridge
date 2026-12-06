@@ -516,6 +516,7 @@ const placedBridges = [];
 const PORTAL = { x: 775, y: 320, radiusX: 24, height: 64 };
 let isLevelCompleted = false;
 let isGameOver = false;
+let isPaused = false;
 let score = 0;
 let lives = 3;
 let timeLeft = 55;
@@ -713,6 +714,7 @@ function resetPlayer(level = 1) {
   placedBridges.length = 0;
   isLevelCompleted = false;
   isGameOver = false;
+  isPaused = false;
   lives = 3;
   elapsedTime = 0;
   if (level === 1) {
@@ -724,6 +726,9 @@ function resetPlayer(level = 1) {
   }
   if (gameOverModal) {
     gameOverModal.hidden = true;
+  }
+  if (pauseModal) {
+    pauseModal.hidden = true;
   }
   updateHud();
 }
@@ -2707,7 +2712,7 @@ function drawScene() {
 }
 
 function gameLoop(timestamp) {
-  if (!isGameRunning) return;
+  if (!isGameRunning || isPaused) return;
 
   if (lastTimestamp === 0) {
     lastTimestamp = timestamp;
@@ -2825,9 +2830,19 @@ function gameLoop(timestamp) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-// Keyboard controls: ArrowLeft/A, ArrowRight/D, Spacebar to jump, and E to preview bridge
+// Keyboard controls: ArrowLeft/A, ArrowRight/D, Spacebar to jump, E to preview bridge, Esc to pause
 window.addEventListener("keydown", (e) => {
-  if (!isGameRunning) return;
+  if (e.key === "Escape" && !e.repeat) {
+    if (!isGameRunning || isLevelCompleted || isGameOver) return;
+    if (isPaused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
+    return;
+  }
+
+  if (!isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
 
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
     keys.left = true;
@@ -2845,6 +2860,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
+  if (!isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
+
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
     keys.left = false;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
@@ -2893,6 +2910,11 @@ const gameOverModal = document.getElementById("gameOverModal");
 const gameOverMessage = document.getElementById("gameOverMessage");
 const restartLevelButton = document.getElementById("restartLevelButton");
 const gameOverLevelSelectButton = document.getElementById("gameOverLevelSelectButton");
+const pauseButton = document.getElementById("pauseButton");
+const pauseModal = document.getElementById("pauseModal");
+const resumeButton = document.getElementById("resumeButton");
+const pauseRestartButton = document.getElementById("pauseRestartButton");
+const pauseBackButton = document.getElementById("pauseBackButton");
 
 let isSoundOn = true;
 
@@ -3123,6 +3145,28 @@ function renderLevelSelect() {
   }
 }
 
+function pauseGame() {
+  if (!isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
+  isPaused = true;
+  keys.left = false;
+  keys.right = false;
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  pauseModal.hidden = false;
+}
+
+function resumeGame() {
+  if (!isGameRunning || !isPaused) return;
+  isPaused = false;
+  pauseModal.hidden = true;
+  lastTimestamp = 0;
+  animationFrameId = requestAnimationFrame(gameLoop);
+}
+
 function startLevel(level) {
   if (level < 1 || level > highestUnlockedLevel) return;
   stopCelebration();
@@ -3141,12 +3185,14 @@ function startLevel(level) {
 function returnToMainMenu() {
   stopCelebration();
   isGameRunning = false;
+  isPaused = false;
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
   }
   levelCompleteModal.hidden = true;
   gameOverModal.hidden = true;
+  pauseModal.hidden = true;
   levelSelectScreen.hidden = true;
   gameScreen.hidden = true;
   mainMenu.hidden = false;
@@ -3155,12 +3201,14 @@ function returnToMainMenu() {
 function openLevelSelectFromModal() {
   stopCelebration();
   isGameRunning = false;
+  isPaused = false;
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
   }
   levelCompleteModal.hidden = true;
   gameOverModal.hidden = true;
+  pauseModal.hidden = true;
   gameScreen.hidden = true;
   renderLevelSelect();
   levelSelectScreen.hidden = false;
@@ -3168,6 +3216,12 @@ function openLevelSelectFromModal() {
 
 // PLAY GAME: hide menu, show game screen, and start Level 1
 playButton.addEventListener("click", () => startLevel(1));
+
+// PAUSE & RESUME controls
+pauseButton.addEventListener("click", pauseGame);
+resumeButton.addEventListener("click", resumeGame);
+pauseRestartButton.addEventListener("click", () => startLevel(currentLevel));
+pauseBackButton.addEventListener("click", returnToMainMenu);
 
 // BACK TO MENU: stop game loop, hide game screen, and return to main menu
 backButton.addEventListener("click", returnToMainMenu);

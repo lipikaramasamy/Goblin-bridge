@@ -152,6 +152,23 @@ main {
   border-radius: 999px;
 }
 
+.hud-pause-btn {
+  padding: 5px 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f9f3d2;
+  background: linear-gradient(180deg, #4b6e35, #2f4d22);
+  border: 1px solid #f4c430;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud-pause-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 10px rgba(244, 196, 48, 0.45);
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
@@ -321,7 +338,8 @@ main {
   transform: translateY(-2px);
 }
 
-.game-over-modal {
+.game-over-modal,
+.pause-modal {
   position: fixed;
   inset: 0;
   display: flex;
@@ -330,6 +348,14 @@ main {
   padding: 20px;
   background: rgba(14, 4, 8, 0.84);
   z-index: 20;
+}
+
+.pause-modal {
+  background: rgba(5, 14, 10, 0.82);
+}
+
+.pause-card {
+  border-color: #f4c430;
 }
 
 .game-over-card {

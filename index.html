@@ -56,12 +56,13 @@
         <span id="hudTimer" class="hud-badge" hidden>Time: 55s</span>
         <span id="hudLives" class="hud-badge">Lives: ♥ ♥ ♥</span>
         <span id="hudGoal" class="hud-badge">Goal: Golden Portal</span>
+        <button type="button" id="pauseButton" class="hud-pause-btn">Pause</button>
       </div>
     </div>
 
     <canvas id="gameCanvas" width="900" height="500"></canvas>
 
-    <p class="controls-hint">Move: A / D or Arrow Keys &bull; Jump: Spacebar &bull; Hold E: Bridge Preview</p>
+    <p class="controls-hint">Move: A / D or Arrow Keys &bull; Jump: Spacebar &bull; Hold E: Bridge Preview &bull; Esc: Pause</p>
 
     <button id="backButton">BACK TO MENU</button>
 
@@ -92,6 +93,18 @@
         <div class="completion-buttons">
           <button type="button" id="restartLevelButton">RESTART LEVEL</button>
           <button type="button" id="gameOverLevelSelectButton">Back to Level Selection</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pauseModal" class="pause-modal" hidden>
+      <div class="modal-card pause-card">
+        <h3 id="pauseTitle">GAME PAUSED</h3>
+        <p class="completion-text">Your progress in this level is safely held.</p>
+        <div class="completion-buttons">
+          <button type="button" id="resumeButton">Resume Game</button>
+          <button type="button" id="pauseRestartButton">Restart Level</button>
+          <button type="button" id="pauseBackButton">Back to Main Menu</button>
         </div>
       </div>
     </div>

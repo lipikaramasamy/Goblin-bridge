@@ -406,6 +406,13 @@ const LEVEL_8_PLATFORMS = [
   { x: 805, y: 285, width: 85, height: 28 }
 ];
 
+const LEVEL_9_PLATFORMS = [
+  { x: 20, y: 335, width: 120, height: 100 },
+  { x: 330, y: 335, width: 105, height: 100 },
+  { x: 540, y: 285, width: 100, height: 150 },
+  { x: 790, y: 285, width: 100, height: 150 }
+];
+
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
@@ -416,7 +423,7 @@ const LEVELS = [
   { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 100 },
   { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 110 },
   { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 120 },
-  { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 90 },
+  { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 130 },
   { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 95 }
 ];
 
@@ -515,6 +522,15 @@ const skyWindZones = [
   { xStart: 620, xEnd: 790, forceX: -45 }
 ];
 
+// Level 9 moving stone platform, timed floor traps, switch, and puzzle gate
+const templeMovingPlatform = { x: 455, y: 310, width: 70, height: 24, baseY: 310, range: 30, speed: 1.9, prevY: 310 };
+const templeTraps = [
+  { x: 105, y: 335, halfWidth: 12, height: 14, phase: 0 },
+  { x: 382, y: 335, halfWidth: 12, height: 14, phase: 1.8 }
+];
+const templeSwitch = { x: 565, y: 285, activated: false };
+const templeGate = { x: 815, y: 225, width: 14, height: 60, isOpen: false };
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -536,7 +552,7 @@ function updateHud() {
 function resetPlayer(level = 1) {
   currentLevel = level;
   const levelInfo = LEVELS[level - 1];
-  if (level === 1 || level >= 9) {
+  if (level === 1 || level >= 10) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
@@ -589,7 +605,7 @@ function resetPlayer(level = 1) {
     timeLeft = 110;
     fallingSnowballs[0].y = -20;
     fallingSnowballs[1].y = -240;
-  } else {
+  } else if (level === 8) {
     platforms = [...LEVEL_8_PLATFORMS];
     player.x = 55;
     player.y = 340;
@@ -598,6 +614,17 @@ function resetPlayer(level = 1) {
     timeLeft = 120;
     skyMovingPlatform.y = skyMovingPlatform.baseY;
     skyMovingPlatform.prevY = skyMovingPlatform.baseY;
+  } else {
+    platforms = [...LEVEL_9_PLATFORMS];
+    player.x = 55;
+    player.y = 335;
+    PORTAL.x = 855;
+    PORTAL.y = 285;
+    timeLeft = 130;
+    templeMovingPlatform.y = templeMovingPlatform.baseY;
+    templeMovingPlatform.prevY = templeMovingPlatform.baseY;
+    templeSwitch.activated = false;
+    templeGate.isOpen = false;
   }
 
   player.vx = 0;
@@ -624,10 +651,12 @@ function resetPlayer(level = 1) {
 }
 
 function resolveSurfaceCollisions(prevBottom, halfWidth) {
-  const landingSurfaces =
-    currentLevel === 8
-      ? [...platforms, ...placedBridges, skyMovingPlatform]
-      : [...platforms, ...placedBridges];
+  let landingSurfaces = [...platforms, ...placedBridges];
+  if (currentLevel === 8) {
+    landingSurfaces = [...platforms, ...placedBridges, skyMovingPlatform];
+  } else if (currentLevel === 9) {
+    landingSurfaces = [...platforms, ...placedBridges, templeMovingPlatform];
+  }
 
   for (let i = 0; i < landingSurfaces.length; i++) {
     const surface = landingSurfaces[i];
@@ -652,12 +681,17 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 9) {
+  if (currentLevel === 1 || currentLevel >= 10) {
     return MIN_BRIDGE_LENGTH;
   }
   if (currentLevel === 8) {
     if (activePlatformIndex === 0) return 205;
     if (activePlatformIndex === 2) return 200;
+    return 9999;
+  }
+  if (currentLevel === 9) {
+    if (activePlatformIndex === 0) return 190;
+    if (activePlatformIndex === 2) return 150;
     return 9999;
   }
   const current = platforms[activePlatformIndex];
@@ -666,18 +700,19 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 9) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1 || currentLevel >= 10) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
   if (currentLevel === 5) return 185;
   if (currentLevel === 8) return 245;
+  if (currentLevel === 9) return 230;
   return 240;
 }
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1 || currentLevel >= 9) {
+  if (currentLevel === 1 || currentLevel >= 10) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -734,7 +769,7 @@ function respawnActiveLevelPlayer() {
     player.x = 80;
   } else if (currentLevel === 4) {
     player.x = 65;
-  } else if (currentLevel === 5 || currentLevel === 8) {
+  } else if (currentLevel === 5 || currentLevel === 8 || currentLevel === 9) {
     player.x = 55;
   } else {
     player.x = 70;
@@ -754,8 +789,15 @@ function respawnActiveLevelPlayer() {
   bridgePreviewLength = 0;
 }
 
+function getTempleTrapState(trap) {
+  const cycle = (elapsedTime + trap.phase) % 3.6;
+  if (cycle < 1.8) return "safe";
+  if (cycle < 2.7) return "warning";
+  return "active";
+}
+
 function checkLevelHazards() {
-  if (currentLevel < 2 || currentLevel >= 9 || isLevelCompleted) return;
+  if (currentLevel < 2 || currentLevel >= 10 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -863,6 +905,22 @@ function checkLevelHazards() {
         const dx = player.x - sb.x;
         const dy = playerCenterY - sb.y;
         if (Math.hypot(dx, dy) < sb.radius + halfWidth - 3) {
+          hitHazard = true;
+          break;
+        }
+      }
+    }
+  }
+
+  // Level 9 hidden floor traps (damage only when active)
+  if (!hitHazard && currentLevel === 9) {
+    for (const trap of templeTraps) {
+      if (getTempleTrapState(trap) === "active") {
+        const overlapsTrapX =
+          player.x + halfWidth - 3 > trap.x - trap.halfWidth &&
+          player.x - halfWidth + 3 < trap.x + trap.halfWidth;
+        const overlapsTrapY = player.y > trap.y - trap.height && player.y - player.height < trap.y;
+        if (overlapsTrapX && overlapsTrapY) {
           hitHazard = true;
           break;
         }
@@ -978,6 +1036,19 @@ function updatePlayer(dt) {
     }
   }
 
+  // Block player at Level 9 puzzle gate until the rune switch is activated
+  if (currentLevel === 9 && !templeGate.isOpen) {
+    const overlapsGateX =
+      player.x + halfWidth > templeGate.x &&
+      player.x - halfWidth < templeGate.x + templeGate.width;
+    const overlapsGateY =
+      player.y > templeGate.y &&
+      player.y - player.height < templeGate.y + templeGate.height;
+    if (overlapsGateX && overlapsGateY && prevX + halfWidth <= templeGate.x) {
+      player.x = templeGate.x - halfWidth;
+    }
+  }
+
   // 2. Vertical movement & gravity
   const prevBottom = player.y;
   player.vy += player.gravity * dt;
@@ -991,7 +1062,8 @@ function updatePlayer(dt) {
   if (isPreparingBridge) {
     const noBridgeHere =
       (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) ||
-      (currentLevel === 8 && (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1));
+      ((currentLevel === 8 || currentLevel === 9) &&
+        (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1));
     if (noBridgeHere) {
       bridgePreviewLength = 0;
     } else {
@@ -999,6 +1071,14 @@ function updatePlayer(dt) {
     }
   } else {
     bridgePreviewLength = 0;
+  }
+
+  // Activate Level 9 rune switch when touched
+  if (currentLevel === 9 && !templeSwitch.activated) {
+    if (Math.abs(player.x - templeSwitch.x) < 22 && Math.abs(player.y - templeSwitch.y) < 22) {
+      templeSwitch.activated = true;
+      templeGate.isOpen = true;
+    }
   }
 
   // Keep player within the bottom canvas boundary (without allowing mid-water jumps)
@@ -2004,8 +2084,132 @@ function drawSkyPalacePortal(x, groundY) {
   ctx.fill();
 }
 
+// Level 9 Ancient Temple visuals
+function drawTemplePillar(x, topY, bottomY) {
+  ctx.fillStyle = "#3c493f";
+  ctx.fillRect(x, topY, 28, bottomY - topY);
+  ctx.fillStyle = "#d4a373";
+  ctx.fillRect(x - 4, topY, 36, 10);
+  ctx.fillRect(x - 4, bottomY - 10, 36, 10);
+
+  // Glowing carved rune
+  ctx.fillStyle = "#72efdd";
+  ctx.fillRect(x + 11, topY + 40, 6, 18);
+  ctx.fillRect(x + 7, topY + 46, 14, 5);
+}
+
+function drawAncientTempleBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#132a1e");
+  skyGrad.addColorStop(0.6, "#274737");
+  skyGrad.addColorStop(1, "#3a604a");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant stone pillars & ancient statues
+  drawTemplePillar(95, 110, 435);
+  drawTemplePillar(290, 140, 435);
+  drawTemplePillar(560, 120, 435);
+  drawTemplePillar(780, 105, 435);
+
+  // Ancient golden temple arch silhouette
+  ctx.fillStyle = "#4a5759";
+  ctx.fillRect(405, 195, 65, 90);
+  ctx.fillStyle = "#f4c430";
+  ctx.fillRect(422, 212, 30, 8);
+
+  // Jungle hanging vines
+  ctx.strokeStyle = "#2d6a4f";
+  ctx.lineWidth = 3;
+  for (let vx = 45; vx < 880; vx += 110) {
+    ctx.beginPath();
+    ctx.moveTo(vx, 0);
+    ctx.quadraticCurveTo(vx + 12, 55, vx - 6, 110);
+    ctx.stroke();
+  }
+
+  // Deep temple chasm water
+  const poolGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  poolGrad.addColorStop(0, "#1b4332");
+  poolGrad.addColorStop(1, "#081c15");
+  ctx.fillStyle = poolGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+}
+
+function drawTemplePlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  ctx.fillStyle = "#5c6760";
+  ctx.fillRect(x, y, width, height);
+
+  // Golden temple trim & glowing rune strip
+  ctx.fillStyle = "#d4a373";
+  ctx.fillRect(x, y, width, 6);
+  ctx.fillStyle = "#72efdd";
+  ctx.fillRect(x + 12, y + 12, width - 24, 3);
+}
+
+function drawTempleMechanics() {
+  // Timed floor traps with clear warning indicator
+  for (const trap of templeTraps) {
+    const state = getTempleTrapState(trap);
+    if (state === "safe") {
+      ctx.fillStyle = "#495057";
+      ctx.fillRect(trap.x - trap.halfWidth, trap.y - 3, trap.halfWidth * 2, 3);
+    } else if (state === "warning") {
+      ctx.fillStyle = "#ffbe0b";
+      ctx.fillRect(trap.x - trap.halfWidth, trap.y - 5, trap.halfWidth * 2, 5);
+      ctx.fillStyle = "#ff006e";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", trap.x, trap.y - 10);
+    } else {
+      ctx.fillStyle = "#e63946";
+      for (let sx = -8; sx <= 8; sx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(trap.x + sx - 4, trap.y);
+        ctx.lineTo(trap.x + sx, trap.y - trap.height);
+        ctx.lineTo(trap.x + sx + 4, trap.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  // Rune switch on Platform 3
+  ctx.fillStyle = templeSwitch.activated ? "#70e000" : "#4cc9f0";
+  ctx.fillRect(templeSwitch.x - 10, templeSwitch.y - 8, 20, 8);
+  ctx.fillStyle = "#f4c430";
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(templeSwitch.activated ? "Gate Open!" : "Touch Rune Switch", templeSwitch.x, templeSwitch.y - 16);
+
+  // Magical puzzle gate on Platform 4
+  if (!templeGate.isOpen) {
+    ctx.fillStyle = "rgba(76, 201, 240, 0.78)";
+    ctx.fillRect(templeGate.x, templeGate.y, templeGate.width, templeGate.height);
+    ctx.strokeStyle = "#f4c430";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(templeGate.x, templeGate.y, templeGate.width, templeGate.height);
+  }
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 9) {
+    drawAncientTempleBackground();
+    platforms.forEach((p) => drawTemplePlatform(p.x, p.y, p.width, p.height));
+    drawTemplePlatform(templeMovingPlatform.x, templeMovingPlatform.y, templeMovingPlatform.width, templeMovingPlatform.height);
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawTempleMechanics();
+    drawPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 8) {
     drawSkyKingdomBackground();
     drawSkyWindZones();
@@ -2089,7 +2293,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
 
-  if (currentLevel === 1 || currentLevel >= 9) {
+  if (currentLevel === 1 || currentLevel >= 10) {
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
@@ -2180,6 +2384,18 @@ function gameLoop(timestamp) {
         Math.abs(player.y - skyMovingPlatform.prevY) <= 6;
       if (onSkyMover) {
         player.y += skyMovingPlatform.y - skyMovingPlatform.prevY;
+      }
+    } else if (currentLevel === 9) {
+      templeMovingPlatform.prevY = templeMovingPlatform.y;
+      templeMovingPlatform.y =
+        templeMovingPlatform.baseY + Math.sin(elapsedTime * templeMovingPlatform.speed) * templeMovingPlatform.range;
+      const onTempleMover =
+        player.isOnGround &&
+        player.x + player.width / 2 > templeMovingPlatform.x &&
+        player.x - player.width / 2 < templeMovingPlatform.x + templeMovingPlatform.width &&
+        Math.abs(player.y - templeMovingPlatform.prevY) <= 6;
+      if (onTempleMover) {
+        player.y += templeMovingPlatform.y - templeMovingPlatform.prevY;
       }
     }
 

@@ -528,6 +528,12 @@ function checkPortalReached() {
 
     completionTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
     finalScoreText.textContent = `Final Score: ${score}`;
+    if (currentLevel === 2) {
+      remainingTimeText.hidden = false;
+      remainingTimeText.textContent = `Remaining Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
+    } else {
+      remainingTimeText.hidden = true;
+    }
     levelCompleteModal.hidden = false;
   }
 }
@@ -940,6 +946,7 @@ const backButton = document.getElementById("backButton");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const completionTitle = document.getElementById("completionTitle");
 const finalScoreText = document.getElementById("finalScoreText");
+const remainingTimeText = document.getElementById("remainingTimeText");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const completionBackButton = document.getElementById("completionBackButton");
 

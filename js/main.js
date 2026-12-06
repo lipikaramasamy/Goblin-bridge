@@ -356,12 +356,22 @@ function drawMagicalParticles() {
   });
 }
 
+// Level 1 platforms
+const platforms = [
+  { x: 40, y: 320, width: 260, height: 115 },
+  { x: 600, y: 320, width: 260, height: 115 }
+];
+
 // Player state (x is horizontal center, y is feet position)
 const player = {
   x: 135,
   y: 320,
   halfWidth: 16,
-  speed: 240 // pixels per second for smooth, frame-rate-independent movement
+  speed: 240, // pixels per second
+  vy: 0,
+  jumpForce: -480, // upward velocity in pixels per second
+  gravity: 1300, // downward acceleration in pixels per second^2
+  isOnGround: true
 };
 
 // Keyboard input state
@@ -377,6 +387,8 @@ let lastTimestamp = 0;
 function resetPlayer() {
   player.x = 135;
   player.y = 320;
+  player.vy = 0;
+  player.isOnGround = true;
   keys.left = false;
   keys.right = false;
 }
@@ -397,6 +409,29 @@ function updatePlayer(dt) {
   } else if (player.x + player.halfWidth > canvas.width) {
     player.x = canvas.width - player.halfWidth;
   }
+
+  // Apply gravity and vertical movement
+  const prevY = player.y;
+  player.vy += player.gravity * dt;
+  player.y += player.vy * dt;
+  player.isOnGround = false;
+
+  // Land on platforms only when falling onto their top edge
+  for (const p of platforms) {
+    const withinX = player.x + 10 > p.x && player.x - 10 < p.x + p.width;
+    if (withinX && player.vy >= 0 && prevY <= p.y && player.y >= p.y) {
+      player.y = p.y;
+      player.vy = 0;
+      player.isOnGround = true;
+      break;
+    }
+  }
+
+  // Keep player within the bottom canvas boundary (without allowing mid-water jumps)
+  if (player.y > canvas.height) {
+    player.y = canvas.height;
+    player.vy = 0;
+  }
 }
 
 // Draw the complete Level 1 scene
@@ -405,8 +440,7 @@ function drawScene() {
   drawMountains();
   drawForestLayer();
   drawRiver();
-  drawPlatform(40, 320, 260, 115);
-  drawPlatform(600, 320, 260, 115);
+  platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
   drawDecorations();
   drawPortal(775, 320);
   drawPlayer(player.x, player.y);
@@ -427,7 +461,7 @@ function gameLoop(timestamp) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-// Keyboard controls: ArrowLeft/A and ArrowRight/D
+// Keyboard controls: ArrowLeft/A, ArrowRight/D, and Spacebar to jump
 window.addEventListener("keydown", (e) => {
   if (!isGameRunning) return;
 
@@ -435,6 +469,12 @@ window.addEventListener("keydown", (e) => {
     keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = true;
+  } else if ((e.code === "Space" || e.key === " ") && !e.repeat) {
+    e.preventDefault();
+    if (player.isOnGround) {
+      player.vy = player.jumpForce;
+      player.isOnGround = false;
+    }
   }
 });
 

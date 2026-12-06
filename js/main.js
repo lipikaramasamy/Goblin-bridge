@@ -473,7 +473,7 @@ const LEVEL_10_PLATFORMS = [
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
   { id: 2, name: "Mystic Cave", difficulty: "Medium", timer: 60 },
-  { id: 3, name: "Crystal Cave", difficulty: "Hard", timer: 65 },
+  { id: 3, name: "Crystal Valley", difficulty: "Hard", timer: 65 },
   { id: 4, name: "Goblin Village", difficulty: "Hard", timer: 75 },
   { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
   { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 100 },
@@ -1648,6 +1648,66 @@ function drawRockyPlatform(x, y, width, height) {
   ctx.fillStyle = "#7b2cbf";
   ctx.fillRect(x, y, width, 6);
   ctx.fillStyle = "#4cc9f0";
+  ctx.fillRect(x, y, width, 2);
+}
+
+function drawCrystalValleyBackground() {
+  // Calm fantasy valley sky using soft teal, light blue, muted purple, and dark stone
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#1d273b");
+  skyGrad.addColorStop(0.55, "#324b66");
+  skyGrad.addColorStop(1, "#537a8c");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Soft distant valley hills in muted purple-slate
+  ctx.fillStyle = "#3f3b5c";
+  ctx.beginPath();
+  ctx.moveTo(0, 435);
+  ctx.quadraticCurveTo(180, 260, 380, 370);
+  ctx.quadraticCurveTo(590, 240, 900, 355);
+  ctx.lineTo(900, 435);
+  ctx.closePath();
+  ctx.fill();
+
+  // Closer dark stone valley ridge
+  ctx.fillStyle = "#2b2d42";
+  ctx.beginPath();
+  ctx.moveTo(0, 435);
+  ctx.quadraticCurveTo(230, 325, 470, 400);
+  ctx.quadraticCurveTo(700, 300, 900, 395);
+  ctx.lineTo(900, 435);
+  ctx.closePath();
+  ctx.fill();
+
+  // A few glowing background crystals (uncluttered, soft teal & muted purple)
+  drawCrystalCluster(120, 435, 0.95, "#72efdd", "rgba(114, 239, 221, 0.35)", false);
+  drawCrystalCluster(455, 435, 0.85, "#8e7dbe", "rgba(142, 125, 190, 0.35)", false);
+  drawCrystalCluster(760, 435, 0.95, "#90e0ef", "rgba(144, 224, 239, 0.35)", false);
+
+  // Calm valley stream at the bottom
+  const streamGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  streamGrad.addColorStop(0, "#48bfe3");
+  streamGrad.addColorStop(1, "#1f3a52");
+  ctx.fillStyle = streamGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+}
+
+function drawCrystalValleyPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  // Dark stone body
+  const stoneGrad = ctx.createLinearGradient(x, y, x, y + height);
+  stoneGrad.addColorStop(0, "#3d405b");
+  stoneGrad.addColorStop(1, "#232538");
+  ctx.fillStyle = stoneGrad;
+  ctx.fillRect(x, y, width, height);
+
+  // Clear soft-teal & light-blue top rim
+  ctx.fillStyle = "#56cfe1";
+  ctx.fillRect(x, y, width, 5);
+  ctx.fillStyle = "#90e0ef";
   ctx.fillRect(x, y, width, 2);
 }
 
@@ -2869,8 +2929,8 @@ function drawScene() {
   }
 
   if (currentLevel === 3) {
-    drawCaveBackground();
-    platforms.forEach((p) => drawRockyPlatform(p.x, p.y, p.width, p.height));
+    drawCrystalValleyBackground();
+    platforms.forEach((p) => drawCrystalValleyPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
     drawCrystalObstacles();

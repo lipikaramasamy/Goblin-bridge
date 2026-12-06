@@ -374,6 +374,12 @@ const LEVEL_3_PLATFORMS = [
   { x: 720, y: 325, width: 150, height: 32 }
 ];
 
+const LEVEL_4_PLATFORMS = [
+  { x: 25, y: 325, width: 155, height: 110 },
+  { x: 375, y: 325, width: 175, height: 110 },
+  { x: 740, y: 325, width: 140, height: 110 }
+];
+
 let currentLevel = 1;
 let platforms = [...LEVEL_1_PLATFORMS];
 
@@ -423,6 +429,16 @@ const crystalObstacles = [
 ];
 const crystalSpike = { x: 435, y: 325, halfWidth: 12, height: 22 };
 
+// Level 4 goblin patrols and ground traps
+const goblinPatrols = [
+  { type: "ground", x: 460, y: 325, minX: 395, maxX: 530, vx: 85, radius: 13 },
+  { type: "air", x: 645, y: 295, baseY: 295, range: 65, speed: 3.2, phase: 0, radius: 13 }
+];
+const villageTraps = [
+  { x: 125, y: 325, halfWidth: 10, height: 12 },
+  { x: 775, y: 325, halfWidth: 10, height: 12 }
+];
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -435,8 +451,12 @@ function updateHud() {
     levelTitle.textContent = "Level 2 - Broken River";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
-  } else {
+  } else if (currentLevel === 3) {
     levelTitle.textContent = "Level 3 - Crystal Cave";
+    hudTimer.hidden = false;
+    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
+  } else {
+    levelTitle.textContent = "Level 4 - Goblin Village";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
   }
@@ -461,13 +481,22 @@ function resetPlayer(level = 1) {
     PORTAL.x = 815;
     PORTAL.y = 320;
     timeLeft = 55;
-  } else {
+  } else if (level === 3) {
     platforms = [...LEVEL_3_PLATFORMS];
     player.x = 80;
     player.y = 325;
     PORTAL.x = 815;
     PORTAL.y = 325;
     timeLeft = 65;
+  } else {
+    platforms = [...LEVEL_4_PLATFORMS];
+    player.x = 65;
+    player.y = 325;
+    PORTAL.x = 830;
+    PORTAL.y = 325;
+    timeLeft = 75;
+    goblinPatrols[0].x = 460;
+    goblinPatrols[0].vx = 85;
   }
 
   player.vy = 0;
@@ -529,7 +558,8 @@ function getRequiredBridgeLength() {
 function getMaxBridgeLength() {
   if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
-  return 260;
+  if (currentLevel === 3) return 260;
+  return 240;
 }
 
 function getBridgeStartX(length) {
@@ -573,7 +603,13 @@ function checkPortalReached() {
 }
 
 function respawnActiveLevelPlayer() {
-  player.x = currentLevel === 2 ? 85 : 80;
+  if (currentLevel === 2) {
+    player.x = 85;
+  } else if (currentLevel === 3) {
+    player.x = 80;
+  } else {
+    player.x = 65;
+  }
   player.y = platforms[0].y;
   player.vy = 0;
   player.isOnGround = true;
@@ -590,7 +626,7 @@ function checkLevelHazards() {
   const halfWidth = player.width / 2;
   const playerCenterY = player.y - player.height / 2;
 
-  if (!hitHazard) {
+  if (!hitHazard && (currentLevel === 2 || currentLevel === 3)) {
     const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
     for (const obs of activeObstacles) {
       const dx = player.x - obs.x;
@@ -613,14 +649,40 @@ function checkLevelHazards() {
     }
   }
 
+  // Level 4 moving goblin patrols and ground traps (fair hitboxes)
+  if (!hitHazard && currentLevel === 4) {
+    for (const g of goblinPatrols) {
+      const gCenterY = g.type === "ground" ? g.y - 16 : g.y;
+      const dx = player.x - g.x;
+      const dy = playerCenterY - gCenterY;
+      if (Math.hypot(dx, dy) < g.radius + halfWidth - 3) {
+        hitHazard = true;
+        break;
+      }
+    }
+
+    if (!hitHazard) {
+      for (const t of villageTraps) {
+        const overlapsTrapX =
+          player.x + halfWidth - 3 > t.x - t.halfWidth &&
+          player.x - halfWidth + 3 < t.x + t.halfWidth;
+        const overlapsTrapY = player.y > t.y - t.height && player.y - player.height < t.y;
+        if (overlapsTrapX && overlapsTrapY) {
+          hitHazard = true;
+          break;
+        }
+      }
+    }
+  }
+
   if (hitHazard) {
     lives -= 1;
     updateHud();
     if (lives > 0) {
       respawnActiveLevelPlayer();
     } else {
-      const levelName = currentLevel === 2 ? "Broken River" : "Crystal Cave";
-      alert(`Game Over! You ran out of lives in ${levelName}.`);
+      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village" };
+      alert(`Game Over! You ran out of lives in ${levelNames[currentLevel]}.`);
       resetPlayer(currentLevel);
     }
   }
@@ -1001,8 +1063,190 @@ function drawCrystalObstacles() {
   drawCrystalCluster(crystalSpike.x, crystalSpike.y, 0.72, "#ff4d6d", "rgba(255, 77, 109, 0.5)", false);
 }
 
+// Level 4 Goblin Village visuals
+function drawVillageHut(x, groundY, width, height) {
+  // Wooden hut body
+  ctx.fillStyle = "#582f0e";
+  ctx.fillRect(x, groundY - height, width, height);
+
+  // Timber framing
+  ctx.strokeStyle = "#3d1e08";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, groundY - height, width, height);
+
+  // Peaked thatched roof
+  ctx.fillStyle = "#7f4f24";
+  ctx.beginPath();
+  ctx.moveTo(x - 10, groundY - height);
+  ctx.lineTo(x + width / 2, groundY - height - 32);
+  ctx.lineTo(x + width + 10, groundY - height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm glowing hut window
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.arc(x + width * 0.65, groundY - height * 0.55, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wooden door
+  ctx.fillStyle = "#3d1e08";
+  ctx.fillRect(x + 10, groundY - 28, 16, 28);
+}
+
+function drawLanternPost(x, groundY) {
+  ctx.strokeStyle = "#4a2c11";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x, groundY);
+  ctx.lineTo(x, groundY - 48);
+  ctx.lineTo(x + 12, groundY - 48);
+  ctx.stroke();
+
+  const glow = ctx.createRadialGradient(x + 12, groundY - 40, 2, x + 12, groundY - 40, 28);
+  glow.addColorStop(0, "rgba(255, 209, 102, 0.85)");
+  glow.addColorStop(1, "rgba(255, 209, 102, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x + 12, groundY - 40, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffbe0b";
+  ctx.fillRect(x + 8, groundY - 45, 8, 10);
+}
+
+function drawFence(startX, groundY, width) {
+  ctx.fillStyle = "#6b4226";
+  ctx.fillRect(startX, groundY - 14, width, 4);
+  for (let fx = startX; fx <= startX + width; fx += 14) {
+    ctx.fillRect(fx, groundY - 22, 4, 22);
+  }
+}
+
+function drawGoblinVillageBackground() {
+  const duskGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  duskGrad.addColorStop(0, "#1c162e");
+  duskGrad.addColorStop(0.55, "#3b243b");
+  duskGrad.addColorStop(1, "#5c3448");
+  ctx.fillStyle = duskGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Soft dusk moon
+  ctx.fillStyle = "rgba(255, 238, 180, 0.85)";
+  ctx.beginPath();
+  ctx.arc(760, 82, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawMountains();
+  drawForestLayer();
+
+  // Village moat / dark river
+  const moatGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  moatGrad.addColorStop(0, "#184e77");
+  moatGrad.addColorStop(1, "#0b2538");
+  ctx.fillStyle = moatGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+}
+
+function drawVillageDecorations() {
+  // Huts, fences, and lanterns on platforms
+  drawFence(35, 325, 60);
+  drawLanternPost(165, 325);
+
+  drawVillageHut(410, 325, 76, 56);
+  drawFence(492, 325, 48);
+  drawLanternPost(390, 325);
+
+  drawVillageHut(748, 325, 60, 48);
+  drawLanternPost(746, 325);
+}
+
+function drawGoblinVillageHazards() {
+  // Ground spike traps
+  for (const t of villageTraps) {
+    ctx.fillStyle = "#adb5bd";
+    for (let sx = -8; sx <= 8; sx += 8) {
+      ctx.beginPath();
+      ctx.moveTo(t.x + sx - 4, t.y);
+      ctx.lineTo(t.x + sx, t.y - t.height);
+      ctx.lineTo(t.x + sx + 4, t.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Moving goblin patrols
+  for (const g of goblinPatrols) {
+    const gy = g.type === "ground" ? g.y - 16 : g.y;
+
+    if (g.type === "air") {
+      ctx.fillStyle = "#3c096c";
+      ctx.beginPath();
+      ctx.moveTo(g.x - 8, gy);
+      ctx.lineTo(g.x - 22, gy - 10);
+      ctx.lineTo(g.x - 16, gy + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(g.x + 8, gy);
+      ctx.lineTo(g.x + 22, gy - 10);
+      ctx.lineTo(g.x + 16, gy + 6);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Goblin feet
+      ctx.fillStyle = "#386641";
+      ctx.fillRect(g.x - 8, g.y - 6, 6, 6);
+      ctx.fillRect(g.x + 2, g.y - 6, 6, 6);
+    }
+
+    // Green goblin head/body
+    ctx.fillStyle = "#52b788";
+    ctx.beginPath();
+    ctx.arc(g.x, gy, g.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pointed goblin ears
+    ctx.fillStyle = "#40916c";
+    ctx.beginPath();
+    ctx.moveTo(g.x - 10, gy - 3);
+    ctx.lineTo(g.x - 18, gy - 8);
+    ctx.lineTo(g.x - 10, gy + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(g.x + 10, gy - 3);
+    ctx.lineTo(g.x + 18, gy - 8);
+    ctx.lineTo(g.x + 10, gy + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing yellow goblin eyes
+    ctx.fillStyle = "#ffbe0b";
+    ctx.beginPath();
+    ctx.arc(g.x - 4, gy - 2, 2.2, 0, Math.PI * 2);
+    ctx.arc(g.x + 4, gy - 2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 4) {
+    drawGoblinVillageBackground();
+    platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
+    drawVillageDecorations();
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawGoblinVillageHazards();
+    drawPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 3) {
     drawCaveBackground();
     platforms.forEach((p) => drawRockyPlatform(p.x, p.y, p.width, p.height));
@@ -1052,17 +1296,32 @@ function gameLoop(timestamp) {
 
   if (currentLevel >= 2 && !isLevelCompleted) {
     elapsedTime += dt;
-    const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
-    for (const obs of activeObstacles) {
-      obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+    if (currentLevel === 2 || currentLevel === 3) {
+      const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
+      for (const obs of activeObstacles) {
+        obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
+    } else if (currentLevel === 4) {
+      const groundGoblin = goblinPatrols[0];
+      groundGoblin.x += groundGoblin.vx * dt;
+      if (groundGoblin.x <= groundGoblin.minX) {
+        groundGoblin.x = groundGoblin.minX;
+        groundGoblin.vx = Math.abs(groundGoblin.vx);
+      } else if (groundGoblin.x >= groundGoblin.maxX) {
+        groundGoblin.x = groundGoblin.maxX;
+        groundGoblin.vx = -Math.abs(groundGoblin.vx);
+      }
+
+      const airGoblin = goblinPatrols[1];
+      airGoblin.y = airGoblin.baseY + Math.sin(elapsedTime * airGoblin.speed + airGoblin.phase) * airGoblin.range;
     }
 
     timeLeft -= dt;
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateHud();
-      const levelName = currentLevel === 2 ? "Broken River" : "Crystal Cave";
-      alert(`Time's up! Try ${levelName} again.`);
+      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village" };
+      alert(`Time's up! Try ${levelNames[currentLevel]} again.`);
       resetPlayer(currentLevel);
       lastTimestamp = 0;
     } else {
@@ -1162,14 +1421,16 @@ playButton.addEventListener("click", () => startLevel(1));
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
 
-// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3
+// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3 -> Level 4
 nextLevelButton.addEventListener("click", () => {
   if (currentLevel === 1) {
     startLevel(2);
   } else if (currentLevel === 2) {
     startLevel(3);
+  } else if (currentLevel === 3) {
+    startLevel(4);
   } else {
-    alert("Level 4 is coming soon!");
+    alert("Level 5 is coming soon!");
   }
 });
 

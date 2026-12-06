@@ -362,15 +362,16 @@ const platforms = [
   { x: 600, y: 320, width: 260, height: 115 }
 ];
 
-// Player state (x is horizontal center, y is feet position)
+// Player state (x is horizontal center, y is bottom/feet position)
 const player = {
   x: 135,
   y: 320,
-  halfWidth: 16,
-  speed: 240, // pixels per second
+  width: 24,
+  height: 50,
+  speed: 320, // pixels per second
   vy: 0,
-  jumpForce: -480, // upward velocity in pixels per second
-  gravity: 1300, // downward acceleration in pixels per second^2
+  jumpForce: -560, // upward velocity in pixels per second
+  gravity: 1000, // downward acceleration in pixels per second^2
   isOnGround: true
 };
 
@@ -394,6 +395,9 @@ function resetPlayer() {
 }
 
 function updatePlayer(dt) {
+  const halfWidth = player.width / 2;
+
+  // 1. Horizontal movement
   let direction = 0;
   if (keys.left && !keys.right) {
     direction = -1;
@@ -401,26 +405,53 @@ function updatePlayer(dt) {
     direction = 1;
   }
 
+  const prevX = player.x;
   player.x += direction * player.speed * dt;
 
   // Keep player inside the horizontal canvas boundaries
-  if (player.x - player.halfWidth < 0) {
-    player.x = player.halfWidth;
-  } else if (player.x + player.halfWidth > canvas.width) {
-    player.x = canvas.width - player.halfWidth;
+  if (player.x - halfWidth < 0) {
+    player.x = halfWidth;
+  } else if (player.x + halfWidth > canvas.width) {
+    player.x = canvas.width - halfWidth;
   }
 
-  // Apply gravity and vertical movement
-  const prevY = player.y;
+  // Resolve horizontal collisions against platform sides
+  for (const p of platforms) {
+    const playerLeft = player.x - halfWidth;
+    const playerRight = player.x + halfWidth;
+    const playerTop = player.y - player.height;
+    const playerBottom = player.y;
+
+    const overlapsX = playerRight > p.x && playerLeft < p.x + p.width;
+    const overlapsY = playerBottom > p.y && playerTop < p.y + p.height;
+
+    if (overlapsX && overlapsY) {
+      if (prevX + halfWidth <= p.x) {
+        player.x = p.x - halfWidth;
+      } else if (prevX - halfWidth >= p.x + p.width) {
+        player.x = p.x + p.width + halfWidth;
+      }
+    }
+  }
+
+  // 2. Vertical movement & gravity
+  const prevBottom = player.y;
   player.vy += player.gravity * dt;
   player.y += player.vy * dt;
   player.isOnGround = false;
 
-  // Land on platforms only when falling onto their top edge
+  // Resolve vertical landing on both platforms when falling from above
   for (const p of platforms) {
-    const withinX = player.x + 10 > p.x && player.x - 10 < p.x + p.width;
-    if (withinX && player.vy >= 0 && prevY <= p.y && player.y >= p.y) {
-      player.y = p.y;
+    const playerLeft = player.x - halfWidth;
+    const playerRight = player.x + halfWidth;
+    const playerBottom = player.y;
+    const platformTop = p.y;
+
+    const withinPlatformX = playerRight > p.x && playerLeft < p.x + p.width;
+    const fallingOntoTop = player.vy >= 0 && prevBottom <= platformTop + 4 && playerBottom >= platformTop;
+
+    if (withinPlatformX && fallingOntoTop) {
+      player.y = platformTop;
       player.vy = 0;
       player.isOnGround = true;
       break;

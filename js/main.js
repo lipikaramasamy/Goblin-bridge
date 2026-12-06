@@ -356,6 +356,49 @@ function drawMagicalParticles() {
   });
 }
 
+// Player state (x is horizontal center, y is feet position)
+const player = {
+  x: 135,
+  y: 320,
+  halfWidth: 16,
+  speed: 240 // pixels per second for smooth, frame-rate-independent movement
+};
+
+// Keyboard input state
+const keys = {
+  left: false,
+  right: false
+};
+
+let isGameRunning = false;
+let animationFrameId = null;
+let lastTimestamp = 0;
+
+function resetPlayer() {
+  player.x = 135;
+  player.y = 320;
+  keys.left = false;
+  keys.right = false;
+}
+
+function updatePlayer(dt) {
+  let direction = 0;
+  if (keys.left && !keys.right) {
+    direction = -1;
+  } else if (keys.right && !keys.left) {
+    direction = 1;
+  }
+
+  player.x += direction * player.speed * dt;
+
+  // Keep player inside the horizontal canvas boundaries
+  if (player.x - player.halfWidth < 0) {
+    player.x = player.halfWidth;
+  } else if (player.x + player.halfWidth > canvas.width) {
+    player.x = canvas.width - player.halfWidth;
+  }
+}
+
 // Draw the complete Level 1 scene
 function drawScene() {
   drawSkyAndClouds();
@@ -366,9 +409,47 @@ function drawScene() {
   drawPlatform(600, 320, 260, 115);
   drawDecorations();
   drawPortal(775, 320);
-  drawPlayer(135, 320);
+  drawPlayer(player.x, player.y);
   drawMagicalParticles();
 }
+
+function gameLoop(timestamp) {
+  if (!isGameRunning) return;
+
+  if (lastTimestamp === 0) {
+    lastTimestamp = timestamp;
+  }
+  const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+  lastTimestamp = timestamp;
+
+  updatePlayer(dt);
+  drawScene();
+  animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+// Keyboard controls: ArrowLeft/A and ArrowRight/D
+window.addEventListener("keydown", (e) => {
+  if (!isGameRunning) return;
+
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    keys.left = true;
+  } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    keys.right = true;
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    keys.left = false;
+  } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    keys.right = false;
+  }
+});
+
+window.addEventListener("blur", () => {
+  keys.left = false;
+  keys.right = false;
+});
 
 // Menu and screen elements
 const mainMenu = document.getElementById("mainMenu");
@@ -381,15 +462,26 @@ const backButton = document.getElementById("backButton");
 
 let isSoundOn = true;
 
-// PLAY GAME: hide menu, show game screen, and draw the scene
+// PLAY GAME: hide menu, show game screen, and start the game loop
 playButton.addEventListener("click", () => {
   mainMenu.hidden = true;
   gameScreen.hidden = false;
-  drawScene();
+  resetPlayer();
+  lastTimestamp = 0;
+  isGameRunning = true;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+  }
+  animationFrameId = requestAnimationFrame(gameLoop);
 });
 
-// BACK TO MENU: hide game screen and return to main menu
+// BACK TO MENU: stop game loop, hide game screen, and return to main menu
 backButton.addEventListener("click", () => {
+  isGameRunning = false;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
   gameScreen.hidden = true;
   mainMenu.hidden = false;
 });

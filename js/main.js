@@ -368,6 +368,12 @@ const LEVEL_2_PLATFORMS = [
   { x: 700, y: 320, width: 170, height: 30 }
 ];
 
+const LEVEL_3_PLATFORMS = [
+  { x: 30, y: 325, width: 130, height: 32 },
+  { x: 370, y: 325, width: 130, height: 32 },
+  { x: 720, y: 325, width: 150, height: 32 }
+];
+
 let currentLevel = 1;
 let platforms = [...LEVEL_1_PLATFORMS];
 
@@ -410,6 +416,13 @@ const obstacles = [
   { x: 610, y: 310, baseY: 305, range: 70, speed: 2.7, phase: Math.PI, radius: 14 }
 ];
 
+// Level 3 crystal obstacles (moving crystal shards + middle-platform crystal spike)
+const crystalObstacles = [
+  { x: 265, y: 305, baseY: 305, range: 68, speed: 3.0, phase: 0, radius: 14 },
+  { x: 610, y: 305, baseY: 305, range: 72, speed: 3.3, phase: Math.PI, radius: 14 }
+];
+const crystalSpike = { x: 435, y: 325, halfWidth: 12, height: 22 };
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -418,8 +431,12 @@ function updateHud() {
   if (currentLevel === 1) {
     levelTitle.textContent = "Level 1 - Forest Entrance";
     hudTimer.hidden = true;
-  } else {
+  } else if (currentLevel === 2) {
     levelTitle.textContent = "Level 2 - Broken River";
+    hudTimer.hidden = false;
+    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
+  } else {
+    levelTitle.textContent = "Level 3 - Crystal Cave";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
   }
@@ -430,15 +447,31 @@ function updateHud() {
 
 function resetPlayer(level = 1) {
   currentLevel = level;
-  platforms = level === 1 ? [...LEVEL_1_PLATFORMS] : [...LEVEL_2_PLATFORMS];
+  if (level === 1) {
+    platforms = [...LEVEL_1_PLATFORMS];
+    player.x = 135;
+    player.y = 320;
+    PORTAL.x = 775;
+    PORTAL.y = 320;
+    timeLeft = 55;
+  } else if (level === 2) {
+    platforms = [...LEVEL_2_PLATFORMS];
+    player.x = 85;
+    player.y = 320;
+    PORTAL.x = 815;
+    PORTAL.y = 320;
+    timeLeft = 55;
+  } else {
+    platforms = [...LEVEL_3_PLATFORMS];
+    player.x = 80;
+    player.y = 325;
+    PORTAL.x = 815;
+    PORTAL.y = 325;
+    timeLeft = 65;
+  }
 
-  player.x = level === 1 ? 135 : 85;
-  player.y = 320;
   player.vy = 0;
   player.isOnGround = true;
-
-  PORTAL.x = level === 1 ? 775 : 815;
-  PORTAL.y = 320;
 
   keys.left = false;
   keys.right = false;
@@ -448,7 +481,6 @@ function resetPlayer(level = 1) {
   placedBridges.length = 0;
   isLevelCompleted = false;
   lives = 3;
-  timeLeft = 55;
   elapsedTime = 0;
   if (level === 1) {
     score = 0;
@@ -495,7 +527,9 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  return currentLevel === 1 ? MAX_BRIDGE_LENGTH : 220;
+  if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 2) return 220;
+  return 260;
 }
 
 function getBridgeStartX(length) {
@@ -522,13 +556,13 @@ function checkPortalReached() {
     isPreparingBridge = false;
     bridgePreviewLength = 0;
 
-    const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel === 2 ? Math.ceil(timeLeft) * 2 : 0);
+    const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel >= 2 ? Math.ceil(timeLeft) * 2 : 0);
     score += levelBonus;
     updateHud();
 
     completionTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
     finalScoreText.textContent = `Final Score: ${score}`;
-    if (currentLevel === 2) {
+    if (currentLevel >= 2) {
       remainingTimeText.hidden = false;
       remainingTimeText.textContent = `Remaining Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
     } else {
@@ -538,9 +572,9 @@ function checkPortalReached() {
   }
 }
 
-function respawnLevel2Player() {
-  player.x = 85;
-  player.y = 320;
+function respawnActiveLevelPlayer() {
+  player.x = currentLevel === 2 ? 85 : 80;
+  player.y = platforms[0].y;
   player.vy = 0;
   player.isOnGround = true;
   keys.left = false;
@@ -549,15 +583,16 @@ function respawnLevel2Player() {
   bridgePreviewLength = 0;
 }
 
-function checkLevel2Hazards() {
-  if (currentLevel !== 2 || isLevelCompleted) return;
+function checkLevelHazards() {
+  if (currentLevel < 2 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
+  const halfWidth = player.width / 2;
+  const playerCenterY = player.y - player.height / 2;
 
   if (!hitHazard) {
-    const halfWidth = player.width / 2;
-    const playerCenterY = player.y - player.height / 2;
-    for (const obs of obstacles) {
+    const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
+    for (const obs of activeObstacles) {
       const dx = player.x - obs.x;
       const dy = playerCenterY - obs.y;
       if (Math.hypot(dx, dy) < obs.radius + halfWidth) {
@@ -567,14 +602,26 @@ function checkLevel2Hazards() {
     }
   }
 
+  // Stationary crystal spike on Level 3's middle platform
+  if (!hitHazard && currentLevel === 3) {
+    const overlapsSpikeX =
+      player.x + halfWidth > crystalSpike.x - crystalSpike.halfWidth &&
+      player.x - halfWidth < crystalSpike.x + crystalSpike.halfWidth;
+    const overlapsSpikeY = player.y > crystalSpike.y - crystalSpike.height && player.y - player.height < crystalSpike.y;
+    if (overlapsSpikeX && overlapsSpikeY) {
+      hitHazard = true;
+    }
+  }
+
   if (hitHazard) {
     lives -= 1;
     updateHud();
     if (lives > 0) {
-      respawnLevel2Player();
+      respawnActiveLevelPlayer();
     } else {
-      alert("Game Over! You ran out of lives in Broken River.");
-      resetPlayer(2);
+      const levelName = currentLevel === 2 ? "Broken River" : "Crystal Cave";
+      alert(`Game Over! You ran out of lives in ${levelName}.`);
+      resetPlayer(currentLevel);
     }
   }
 }
@@ -655,7 +702,7 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    if (currentLevel === 2 && activePlatformIndex >= platforms.length - 1) {
+    if (currentLevel >= 2 && activePlatformIndex >= platforms.length - 1) {
       bridgePreviewLength = 0;
     } else {
       bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
@@ -670,7 +717,7 @@ function updatePlayer(dt) {
     player.vy = 0;
   }
 
-  checkLevel2Hazards();
+  checkLevelHazards();
   checkPortalReached();
 }
 
@@ -835,8 +882,139 @@ function drawObstacles() {
   }
 }
 
+// Level 3 Crystal Cave visuals
+function drawCrystalCluster(x, y, scale, primaryColor, glowColor, pointDown = false) {
+  const dir = pointDown ? 1 : -1;
+
+  const glow = ctx.createRadialGradient(x, y + dir * 16 * scale, 2, x, y + dir * 16 * scale, 34 * scale);
+  glow.addColorStop(0, glowColor);
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y + dir * 16 * scale, 34 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = primaryColor;
+  const shards = [
+    { dx: -10, w: 8, h: 24 },
+    { dx: 0, w: 10, h: 36 },
+    { dx: 10, w: 8, h: 20 }
+  ];
+  for (const s of shards) {
+    ctx.beginPath();
+    ctx.moveTo(x + (s.dx - s.w / 2) * scale, y);
+    ctx.lineTo(x + s.dx * scale, y + dir * s.h * scale);
+    ctx.lineTo(x + (s.dx + s.w / 2) * scale, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawCaveBackground() {
+  const caveGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  caveGrad.addColorStop(0, "#0b0718");
+  caveGrad.addColorStop(0.55, "#1a1033");
+  caveGrad.addColorStop(1, "#0f0921");
+  ctx.fillStyle = caveGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant rocky cave arch & stalactites
+  ctx.fillStyle = "#140c29";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(900, 0);
+  ctx.lineTo(900, 80);
+  ctx.lineTo(810, 42);
+  ctx.lineTo(740, 110);
+  ctx.lineTo(650, 48);
+  ctx.lineTo(540, 95);
+  ctx.lineTo(430, 38);
+  ctx.lineTo(310, 105);
+  ctx.lineTo(200, 45);
+  ctx.lineTo(100, 92);
+  ctx.lineTo(0, 55);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing ceiling and background crystals
+  drawCrystalCluster(115, 68, 0.9, "#4cc9f0", "rgba(76, 201, 240, 0.45)", true);
+  drawCrystalCluster(310, 82, 0.85, "#9d4edd", "rgba(157, 78, 221, 0.45)", true);
+  drawCrystalCluster(540, 74, 0.95, "#4cc9f0", "rgba(76, 201, 240, 0.45)", true);
+  drawCrystalCluster(740, 86, 0.9, "#9d4edd", "rgba(157, 78, 221, 0.45)", true);
+
+  // Dark subterranean cavern pool at bottom
+  const poolGrad = ctx.createLinearGradient(0, 432, 0, canvas.height);
+  poolGrad.addColorStop(0, "#240046");
+  poolGrad.addColorStop(1, "#10002b");
+  ctx.fillStyle = poolGrad;
+  ctx.fillRect(0, 432, canvas.width, 68);
+}
+
+function drawRockyPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  const rockGrad = ctx.createLinearGradient(x, y, x, y + height);
+  rockGrad.addColorStop(0, "#4a4e69");
+  rockGrad.addColorStop(1, "#22223b");
+  ctx.fillStyle = rockGrad;
+  ctx.fillRect(x, y, width, height);
+
+  // Crystal-lit top rim
+  ctx.fillStyle = "#7b2cbf";
+  ctx.fillRect(x, y, width, 6);
+  ctx.fillStyle = "#4cc9f0";
+  ctx.fillRect(x, y, width, 2);
+}
+
+function drawCrystalObstacles() {
+  // Moving glowing crystal shards in the two gaps
+  for (const obs of crystalObstacles) {
+    const glow = ctx.createRadialGradient(obs.x, obs.y, 2, obs.x, obs.y, 26);
+    glow.addColorStop(0, "rgba(76, 201, 240, 0.75)");
+    glow.addColorStop(1, "rgba(76, 201, 240, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#9d4edd";
+    ctx.beginPath();
+    ctx.moveTo(obs.x, obs.y - obs.radius - 4);
+    ctx.lineTo(obs.x + obs.radius, obs.y);
+    ctx.lineTo(obs.x, obs.y + obs.radius + 4);
+    ctx.lineTo(obs.x - obs.radius, obs.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#4cc9f0";
+    ctx.beginPath();
+    ctx.moveTo(obs.x, obs.y - obs.radius + 2);
+    ctx.lineTo(obs.x + obs.radius * 0.45, obs.y);
+    ctx.lineTo(obs.x, obs.y + obs.radius - 2);
+    ctx.lineTo(obs.x - obs.radius * 0.45, obs.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Stationary spiked crystal cluster on Level 3's middle platform
+  drawCrystalCluster(crystalSpike.x, crystalSpike.y, 0.72, "#ff4d6d", "rgba(255, 77, 109, 0.5)", false);
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 3) {
+    drawCaveBackground();
+    platforms.forEach((p) => drawRockyPlatform(p.x, p.y, p.width, p.height));
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawCrystalObstacles();
+    drawPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   drawSkyAndClouds();
   drawMountains();
   if (currentLevel === 2) {
@@ -872,9 +1050,10 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
   lastTimestamp = timestamp;
 
-  if (currentLevel === 2 && !isLevelCompleted) {
+  if (currentLevel >= 2 && !isLevelCompleted) {
     elapsedTime += dt;
-    for (const obs of obstacles) {
+    const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
+    for (const obs of activeObstacles) {
       obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
     }
 
@@ -882,8 +1061,9 @@ function gameLoop(timestamp) {
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateHud();
-      alert("Time's up! Try Broken River again.");
-      resetPlayer(2);
+      const levelName = currentLevel === 2 ? "Broken River" : "Crystal Cave";
+      alert(`Time's up! Try ${levelName} again.`);
+      resetPlayer(currentLevel);
       lastTimestamp = 0;
     } else {
       updateHud();
@@ -982,12 +1162,14 @@ playButton.addEventListener("click", () => startLevel(1));
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
 
-// NEXT LEVEL: advance from Level 1 to Level 2
+// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3
 nextLevelButton.addEventListener("click", () => {
   if (currentLevel === 1) {
     startLevel(2);
+  } else if (currentLevel === 2) {
+    startLevel(3);
   } else {
-    alert("Level 3 is coming soon!");
+    alert("Level 4 is coming soon!");
   }
 });
 

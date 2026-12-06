@@ -380,6 +380,13 @@ const LEVEL_4_PLATFORMS = [
   { x: 740, y: 325, width: 140, height: 110 }
 ];
 
+const LEVEL_5_PLATFORMS = [
+  { x: 20, y: 325, width: 105, height: 110 },
+  { x: 265, y: 325, width: 110, height: 110 },
+  { x: 520, y: 325, width: 110, height: 110 },
+  { x: 775, y: 325, width: 105, height: 110 }
+];
+
 let currentLevel = 1;
 let platforms = [...LEVEL_1_PLATFORMS];
 
@@ -439,6 +446,17 @@ const villageTraps = [
   { x: 775, y: 325, halfWidth: 10, height: 12 }
 ];
 
+// Level 5 fortress fireball sentinels and iron floor traps
+const fortressObstacles = [
+  { x: 195, y: 300, baseY: 300, range: 68, speed: 3.1, phase: 0, radius: 13 },
+  { x: 447, y: 300, baseY: 300, range: 70, speed: 3.5, phase: Math.PI / 2, radius: 13 },
+  { x: 702, y: 300, baseY: 300, range: 72, speed: 3.8, phase: Math.PI, radius: 13 }
+];
+const fortressTraps = [
+  { x: 320, y: 325, halfWidth: 10, height: 12 },
+  { x: 575, y: 325, halfWidth: 10, height: 12 }
+];
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -455,8 +473,12 @@ function updateHud() {
     levelTitle.textContent = "Level 3 - Crystal Cave";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
-  } else {
+  } else if (currentLevel === 4) {
     levelTitle.textContent = "Level 4 - Goblin Village";
+    hudTimer.hidden = false;
+    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
+  } else {
+    levelTitle.textContent = "Level 5 - Goblin Fortress";
     hudTimer.hidden = false;
     hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
   }
@@ -488,7 +510,7 @@ function resetPlayer(level = 1) {
     PORTAL.x = 815;
     PORTAL.y = 325;
     timeLeft = 65;
-  } else {
+  } else if (level === 4) {
     platforms = [...LEVEL_4_PLATFORMS];
     player.x = 65;
     player.y = 325;
@@ -497,6 +519,13 @@ function resetPlayer(level = 1) {
     timeLeft = 75;
     goblinPatrols[0].x = 460;
     goblinPatrols[0].vx = 85;
+  } else {
+    platforms = [...LEVEL_5_PLATFORMS];
+    player.x = 55;
+    player.y = 325;
+    PORTAL.x = 842;
+    PORTAL.y = 325;
+    timeLeft = 90;
   }
 
   player.vy = 0;
@@ -559,7 +588,8 @@ function getMaxBridgeLength() {
   if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
-  return 240;
+  if (currentLevel === 4) return 240;
+  return 185;
 }
 
 function getBridgeStartX(length) {
@@ -598,6 +628,7 @@ function checkPortalReached() {
     } else {
       remainingTimeText.hidden = true;
     }
+    nextLevelButton.hidden = currentLevel === 5;
     levelCompleteModal.hidden = false;
   }
 }
@@ -607,8 +638,10 @@ function respawnActiveLevelPlayer() {
     player.x = 85;
   } else if (currentLevel === 3) {
     player.x = 80;
-  } else {
+  } else if (currentLevel === 4) {
     player.x = 65;
+  } else {
+    player.x = 55;
   }
   player.y = platforms[0].y;
   player.vy = 0;
@@ -675,13 +708,38 @@ function checkLevelHazards() {
     }
   }
 
+  // Level 5 moving fireball sentinels and iron floor traps
+  if (!hitHazard && currentLevel === 5) {
+    for (const obs of fortressObstacles) {
+      const dx = player.x - obs.x;
+      const dy = playerCenterY - obs.y;
+      if (Math.hypot(dx, dy) < obs.radius + halfWidth - 3) {
+        hitHazard = true;
+        break;
+      }
+    }
+
+    if (!hitHazard) {
+      for (const t of fortressTraps) {
+        const overlapsTrapX =
+          player.x + halfWidth - 3 > t.x - t.halfWidth &&
+          player.x - halfWidth + 3 < t.x + t.halfWidth;
+        const overlapsTrapY = player.y > t.y - t.height && player.y - player.height < t.y;
+        if (overlapsTrapX && overlapsTrapY) {
+          hitHazard = true;
+          break;
+        }
+      }
+    }
+  }
+
   if (hitHazard) {
     lives -= 1;
     updateHud();
     if (lives > 0) {
       respawnActiveLevelPlayer();
     } else {
-      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village" };
+      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village", 5: "Goblin Fortress" };
       alert(`Game Over! You ran out of lives in ${levelNames[currentLevel]}.`);
       resetPlayer(currentLevel);
     }
@@ -1232,8 +1290,162 @@ function drawGoblinVillageHazards() {
   }
 }
 
+// Level 5 Goblin Fortress visuals
+function drawFortressTorch(x, y) {
+  ctx.fillStyle = "#3d2614";
+  ctx.fillRect(x - 3, y, 6, 22);
+
+  const glow = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, 34);
+  glow.addColorStop(0, "rgba(255, 190, 11, 0.9)");
+  glow.addColorStop(0.5, "rgba(255, 84, 0, 0.4)");
+  glow.addColorStop(1, "rgba(255, 84, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y - 4, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ff5400";
+  ctx.beginPath();
+  ctx.arc(x, y - 4, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffbe0b";
+  ctx.beginPath();
+  ctx.arc(x, y - 6, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGoblinFortressBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#0f0714");
+  skyGrad.addColorStop(0.55, "#261024");
+  skyGrad.addColorStop(1, "#4a1525");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant fortress towers and battlements
+  ctx.fillStyle = "#180c1c";
+  const towers = [
+    { x: 40, y: 120, w: 90, h: 315 },
+    { x: 250, y: 145, w: 100, h: 290 },
+    { x: 510, y: 110, w: 110, h: 325 },
+    { x: 755, y: 135, w: 105, h: 300 }
+  ];
+  for (const t of towers) {
+    ctx.fillRect(t.x, t.y, t.w, t.h);
+    // Battlement merlons
+    for (let mx = t.x; mx < t.x + t.w; mx += 22) {
+      ctx.fillRect(mx, t.y - 14, 14, 14);
+    }
+    // Glowing fortress window
+    ctx.fillStyle = "#ff5400";
+    ctx.fillRect(t.x + t.w / 2 - 6, t.y + 32, 12, 22);
+    ctx.fillStyle = "#180c1c";
+  }
+
+  // Connecting castle wall
+  ctx.fillStyle = "#211126";
+  ctx.fillRect(0, 220, canvas.width, 215);
+
+  // Wall torches
+  drawFortressTorch(155, 245);
+  drawFortressTorch(395, 245);
+  drawFortressTorch(660, 245);
+  drawFortressTorch(835, 245);
+
+  // Glowing molten lava at the bottom
+  const lavaGlow = ctx.createLinearGradient(0, 410, 0, 435);
+  lavaGlow.addColorStop(0, "rgba(255, 84, 0, 0)");
+  lavaGlow.addColorStop(1, "rgba(255, 84, 0, 0.45)");
+  ctx.fillStyle = lavaGlow;
+  ctx.fillRect(0, 410, canvas.width, 25);
+
+  const lavaGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  lavaGrad.addColorStop(0, "#ffbe0b");
+  lavaGrad.addColorStop(0.25, "#ff5400");
+  lavaGrad.addColorStop(1, "#9d0208");
+  ctx.fillStyle = lavaGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+}
+
+function drawFortressPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  const wallGrad = ctx.createLinearGradient(x, y, x, y + height);
+  wallGrad.addColorStop(0, "#43384a");
+  wallGrad.addColorStop(1, "#221a29");
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(x, y, width, height);
+
+  // Stone seams
+  ctx.strokeStyle = "rgba(15, 8, 20, 0.55)";
+  ctx.lineWidth = 2;
+  for (let ry = y + 26; ry < y + height; ry += 26) {
+    ctx.beginPath();
+    ctx.moveTo(x, ry);
+    ctx.lineTo(x + width, ry);
+    ctx.stroke();
+  }
+
+  // Iron & crimson top trim
+  ctx.fillStyle = "#6a040f";
+  ctx.fillRect(x, y, width, 7);
+  ctx.fillStyle = "#e85d04";
+  ctx.fillRect(x, y, width, 2);
+}
+
+function drawFortressHazards() {
+  // Iron floor spike traps
+  for (const t of fortressTraps) {
+    ctx.fillStyle = "#ced4da";
+    for (let sx = -8; sx <= 8; sx += 8) {
+      ctx.beginPath();
+      ctx.moveTo(t.x + sx - 4, t.y);
+      ctx.lineTo(t.x + sx, t.y - t.height);
+      ctx.lineTo(t.x + sx + 4, t.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Moving fireball sentinels
+  for (const obs of fortressObstacles) {
+    const glow = ctx.createRadialGradient(obs.x, obs.y, 2, obs.x, obs.y, 26);
+    glow.addColorStop(0, "rgba(255, 190, 11, 0.9)");
+    glow.addColorStop(0.5, "rgba(255, 84, 0, 0.45)");
+    glow.addColorStop(1, "rgba(255, 84, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#dc2f02";
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffba08";
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 5) {
+    drawGoblinFortressBackground();
+    platforms.forEach((p) => drawFortressPlatform(p.x, p.y, p.width, p.height));
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawFortressHazards();
+    drawPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 4) {
     drawGoblinVillageBackground();
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
@@ -1314,13 +1526,17 @@ function gameLoop(timestamp) {
 
       const airGoblin = goblinPatrols[1];
       airGoblin.y = airGoblin.baseY + Math.sin(elapsedTime * airGoblin.speed + airGoblin.phase) * airGoblin.range;
+    } else if (currentLevel === 5) {
+      for (const obs of fortressObstacles) {
+        obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
     }
 
     timeLeft -= dt;
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateHud();
-      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village" };
+      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village", 5: "Goblin Fortress" };
       alert(`Time's up! Try ${levelNames[currentLevel]} again.`);
       resetPlayer(currentLevel);
       lastTimestamp = 0;
@@ -1421,7 +1637,7 @@ playButton.addEventListener("click", () => startLevel(1));
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
 
-// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3 -> Level 4
+// NEXT LEVEL: advance Level 1 -> Level 2 -> Level 3 -> Level 4 -> Level 5
 nextLevelButton.addEventListener("click", () => {
   if (currentLevel === 1) {
     startLevel(2);
@@ -1429,8 +1645,8 @@ nextLevelButton.addEventListener("click", () => {
     startLevel(3);
   } else if (currentLevel === 3) {
     startLevel(4);
-  } else {
-    alert("Level 5 is coming soon!");
+  } else if (currentLevel === 4) {
+    startLevel(5);
   }
 });
 

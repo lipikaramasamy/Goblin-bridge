@@ -393,6 +393,12 @@ const LEVEL_6_PLATFORMS = [
   { x: 715, y: 325, baseY: 325, width: 165, height: 32, sinkable: false }
 ];
 
+const LEVEL_7_PLATFORMS = [
+  { x: 25, y: 325, width: 150, height: 34 },
+  { x: 370, y: 325, width: 155, height: 34 },
+  { x: 720, y: 325, width: 160, height: 34 }
+];
+
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
@@ -401,7 +407,7 @@ const LEVELS = [
   { id: 4, name: "Goblin Village", difficulty: "Hard", timer: 75 },
   { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
   { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 100 },
-  { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 80 },
+  { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 110 },
   { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 85 },
   { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 90 },
   { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 95 }
@@ -418,6 +424,7 @@ const player = {
   width: 24,
   height: 50,
   speed: 320, // pixels per second
+  vx: 0,
   vy: 0,
   jumpForce: -560, // upward velocity in pixels per second
   gravity: 1000, // downward acceleration in pixels per second^2
@@ -484,6 +491,16 @@ const swampObstacles = [
   { x: 618, y: 300, baseY: 300, range: 68, speed: 3.2, phase: Math.PI, radius: 13 }
 ];
 
+// Level 7 moving ice obstacles and falling snow hazards
+const iceObstacles = [
+  { x: 272, y: 300, baseY: 300, range: 66, speed: 3.1, phase: 0, radius: 13 },
+  { x: 622, y: 300, baseY: 300, range: 68, speed: 3.4, phase: Math.PI, radius: 13 }
+];
+const fallingSnowballs = [
+  { x: 225, y: -20, speed: 145, radius: 11 },
+  { x: 450, y: -240, speed: 155, radius: 11 }
+];
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -505,7 +522,7 @@ function updateHud() {
 function resetPlayer(level = 1) {
   currentLevel = level;
   const levelInfo = LEVELS[level - 1];
-  if (level === 1 || level >= 7) {
+  if (level === 1 || level >= 8) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
@@ -542,15 +559,25 @@ function resetPlayer(level = 1) {
     PORTAL.x = 842;
     PORTAL.y = 325;
     timeLeft = 90;
-  } else {
+  } else if (level === 6) {
     platforms = LEVEL_6_PLATFORMS.map((p) => ({ ...p }));
     player.x = 70;
     player.y = 325;
     PORTAL.x = 825;
     PORTAL.y = 325;
     timeLeft = 100;
+  } else {
+    platforms = [...LEVEL_7_PLATFORMS];
+    player.x = 70;
+    player.y = 325;
+    PORTAL.x = 825;
+    PORTAL.y = 325;
+    timeLeft = 110;
+    fallingSnowballs[0].y = -20;
+    fallingSnowballs[1].y = -240;
   }
 
+  player.vx = 0;
   player.vy = 0;
   player.isOnGround = true;
 
@@ -599,7 +626,7 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 7) {
+  if (currentLevel === 1 || currentLevel >= 8) {
     return MIN_BRIDGE_LENGTH;
   }
   const current = platforms[activePlatformIndex];
@@ -608,7 +635,7 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 7) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1 || currentLevel >= 8) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
@@ -618,7 +645,7 @@ function getMaxBridgeLength() {
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1 || currentLevel >= 7) {
+  if (currentLevel === 1 || currentLevel >= 8) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -686,6 +713,7 @@ function respawnActiveLevelPlayer() {
     }
   }
   player.y = platforms[0].y;
+  player.vx = 0;
   player.vy = 0;
   player.isOnGround = true;
   keys.left = false;
@@ -695,7 +723,7 @@ function respawnActiveLevelPlayer() {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || currentLevel >= 7 || isLevelCompleted) return;
+  if (currentLevel < 2 || currentLevel >= 8 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -787,6 +815,29 @@ function checkLevelHazards() {
     }
   }
 
+  // Level 7 moving ice obstacles and falling snowballs
+  if (!hitHazard && currentLevel === 7) {
+    for (const obs of iceObstacles) {
+      const dx = player.x - obs.x;
+      const dy = playerCenterY - obs.y;
+      if (Math.hypot(dx, dy) < obs.radius + halfWidth - 3) {
+        hitHazard = true;
+        break;
+      }
+    }
+
+    if (!hitHazard) {
+      for (const sb of fallingSnowballs) {
+        const dx = player.x - sb.x;
+        const dy = playerCenterY - sb.y;
+        if (Math.hypot(dx, dy) < sb.radius + halfWidth - 3) {
+          hitHazard = true;
+          break;
+        }
+      }
+    }
+  }
+
   if (hitHazard) {
     lives -= 1;
     updateHud();
@@ -818,7 +869,7 @@ function updatePlayer(dt) {
     prevX + halfWidth > lastPlatform.x &&
     prevX - halfWidth < lastPlatform.x + lastPlatform.width;
 
-  // 1. Horizontal movement
+  // 1. Horizontal movement (slippery ice physics only in Level 7)
   let direction = 0;
   if (keys.left && !keys.right) {
     direction = -1;
@@ -826,14 +877,36 @@ function updatePlayer(dt) {
     direction = 1;
   }
 
-  player.x += direction * player.speed * dt;
+  if (currentLevel === 7) {
+    const targetVx = direction * player.speed;
+    if (direction !== 0) {
+      const accel = 950 * dt;
+      if (player.vx < targetVx) {
+        player.vx = Math.min(player.vx + accel, targetVx);
+      } else if (player.vx > targetVx) {
+        player.vx = Math.max(player.vx - accel, targetVx);
+      }
+    } else {
+      const friction = (player.isOnGround ? 520 : 260) * dt;
+      if (player.vx > 0) {
+        player.vx = Math.max(0, player.vx - friction);
+      } else if (player.vx < 0) {
+        player.vx = Math.min(0, player.vx + friction);
+      }
+    }
+    player.x += player.vx * dt;
+  } else {
+    player.x += direction * player.speed * dt;
+  }
 
   // Prevent walking off the outer edges when standing on the outer platforms
   if (onFirstPlatform && player.x < firstPlatform.x + halfWidth) {
     player.x = firstPlatform.x + halfWidth;
+    player.vx = 0;
   }
   if (onLastPlatform && player.x > lastPlatform.x + lastPlatform.width - halfWidth) {
     player.x = lastPlatform.x + lastPlatform.width - halfWidth;
+    player.vx = 0;
   }
 
   // Keep the player's full drawn body (hat/shadow on left, staff orb on right) inside the canvas
@@ -875,7 +948,7 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    if (currentLevel >= 2 && currentLevel <= 6 && activePlatformIndex >= platforms.length - 1) {
+    if (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) {
       bridgePreviewLength = 0;
     } else {
       bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
@@ -1617,8 +1690,183 @@ function drawSwampObstacles() {
   }
 }
 
+// Level 7 Frozen Mountains visuals
+function drawSnowyPineTree(x, baseY, height) {
+  drawPineTree(x, baseY, height, "#1b4332");
+  // Snow cap on top tier
+  ctx.fillStyle = "#f1faee";
+  ctx.beginPath();
+  ctx.moveTo(x, baseY - height);
+  ctx.lineTo(x - height * 0.14, baseY - height * 0.78);
+  ctx.lineTo(x + height * 0.14, baseY - height * 0.78);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFrozenMountainsBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#0b1d33");
+  skyGrad.addColorStop(0.55, "#1d3e5e");
+  skyGrad.addColorStop(1, "#4a7c9b");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Snow-covered mountains
+  ctx.fillStyle = "#355070";
+  ctx.beginPath();
+  ctx.moveTo(0, 435);
+  ctx.lineTo(130, 175);
+  ctx.lineTo(290, 355);
+  ctx.lineTo(460, 150);
+  ctx.lineTo(640, 350);
+  ctx.lineTo(790, 185);
+  ctx.lineTo(900, 315);
+  ctx.lineTo(900, 435);
+  ctx.closePath();
+  ctx.fill();
+
+  // White snow peaks
+  ctx.fillStyle = "#f1faee";
+  const peaks = [
+    { x: 130, y: 175, w: 38, h: 52 },
+    { x: 460, y: 150, w: 46, h: 60 },
+    { x: 790, y: 185, w: 36, h: 48 }
+  ];
+  for (const pk of peaks) {
+    ctx.beginPath();
+    ctx.moveTo(pk.x, pk.y);
+    ctx.lineTo(pk.x - pk.w, pk.y + pk.h);
+    ctx.lineTo(pk.x + pk.w, pk.y + pk.h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Icy cave entrance silhouette
+  ctx.fillStyle = "#0d1b2a";
+  ctx.beginPath();
+  ctx.arc(140, 435, 36, Math.PI, 0);
+  ctx.fill();
+
+  // Frozen waterfalls
+  const falls = [
+    { x: 255, w: 28 },
+    { x: 635, w: 34 }
+  ];
+  for (const f of falls) {
+    const iceGrad = ctx.createLinearGradient(f.x, 230, f.x, 435);
+    iceGrad.addColorStop(0, "#caf0f8");
+    iceGrad.addColorStop(1, "#48cae4");
+    ctx.fillStyle = iceGrad;
+    ctx.fillRect(f.x, 230, f.w, 205);
+  }
+
+  // Snowy pine trees
+  drawSnowyPineTree(50, 435, 115);
+  drawSnowyPineTree(335, 435, 105);
+  drawSnowyPineTree(555, 435, 120);
+  drawSnowyPineTree(855, 435, 110);
+
+  // Icy river at bottom
+  const riverGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  riverGrad.addColorStop(0, "#90e0ef");
+  riverGrad.addColorStop(1, "#0077b6");
+  ctx.fillStyle = riverGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+}
+
+function drawIcyPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  const iceGrad = ctx.createLinearGradient(x, y, x, y + height);
+  iceGrad.addColorStop(0, "#90e0ef");
+  iceGrad.addColorStop(1, "#0096c7");
+  ctx.fillStyle = iceGrad;
+  ctx.fillRect(x, y, width, height);
+
+  // Frosty snow top
+  ctx.fillStyle = "#f1faee";
+  ctx.fillRect(x - 2, y, width + 4, 7);
+
+  // Hanging icicles
+  ctx.fillStyle = "#caf0f8";
+  for (let ix = x + 12; ix < x + width - 10; ix += 26) {
+    ctx.beginPath();
+    ctx.moveTo(ix - 4, y + height);
+    ctx.lineTo(ix, y + height + 12);
+    ctx.lineTo(ix + 4, y + height);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawIceCastlePortal(x, groundY) {
+  const centerY = groundY - 36;
+  const aura = ctx.createRadialGradient(x, centerY, 8, x, centerY, 54);
+  aura.addColorStop(0, "rgba(202, 240, 248, 0.95)");
+  aura.addColorStop(0.5, "rgba(72, 202, 228, 0.45)");
+  aura.addColorStop(1, "rgba(72, 202, 228, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(x, centerY, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#caf0f8";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 22, 32, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#48cae4";
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 17, 27, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFrozenObstacles() {
+  // Moving ice obstacles
+  for (const obs of iceObstacles) {
+    ctx.fillStyle = "#caf0f8";
+    ctx.beginPath();
+    ctx.moveTo(obs.x, obs.y - obs.radius - 4);
+    ctx.lineTo(obs.x + obs.radius, obs.y);
+    ctx.lineTo(obs.x, obs.y + obs.radius + 4);
+    ctx.lineTo(obs.x - obs.radius, obs.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#00b4d8";
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Falling snow obstacles
+  for (const sb of fallingSnowballs) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(sb.x, sb.y, sb.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#90e0ef";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 7) {
+    drawFrozenMountainsBackground();
+    platforms.forEach((p) => drawIcyPlatform(p.x, p.y, p.width, p.height));
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawFrozenObstacles();
+    drawIceCastlePortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 6) {
     drawHauntedSwampBackground();
     platforms.forEach((p) => drawSwampPlatform(p));
@@ -1677,7 +1925,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
 
-  if (currentLevel === 1 || currentLevel >= 7) {
+  if (currentLevel === 1 || currentLevel >= 8) {
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
@@ -1746,6 +1994,16 @@ function gameLoop(timestamp) {
         player.y += delta;
       } else if (!standingOnSink && sinkPlatform.y > sinkPlatform.baseY) {
         sinkPlatform.y = Math.max(sinkPlatform.baseY, sinkPlatform.y - 20 * dt);
+      }
+    } else if (currentLevel === 7) {
+      for (const obs of iceObstacles) {
+        obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
+      for (const sb of fallingSnowballs) {
+        sb.y += sb.speed * dt;
+        if (sb.y - sb.radius > canvas.height) {
+          sb.y = -20;
+        }
       }
     }
 

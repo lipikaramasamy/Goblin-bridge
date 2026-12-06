@@ -396,6 +396,20 @@ function resetPlayer() {
 
 function updatePlayer(dt) {
   const halfWidth = player.width / 2;
+  const firstPlatform = platforms[0];
+  const secondPlatform = platforms[1];
+
+  const prevX = player.x;
+  const onFirstPlatform =
+    player.isOnGround &&
+    player.y === firstPlatform.y &&
+    prevX + halfWidth > firstPlatform.x &&
+    prevX - halfWidth < firstPlatform.x + firstPlatform.width;
+  const onSecondPlatform =
+    player.isOnGround &&
+    player.y === secondPlatform.y &&
+    prevX + halfWidth > secondPlatform.x &&
+    prevX - halfWidth < secondPlatform.x + secondPlatform.width;
 
   // 1. Horizontal movement
   let direction = 0;
@@ -405,14 +419,23 @@ function updatePlayer(dt) {
     direction = 1;
   }
 
-  const prevX = player.x;
   player.x += direction * player.speed * dt;
 
-  // Keep player inside the horizontal canvas boundaries
-  if (player.x - halfWidth < 0) {
-    player.x = halfWidth;
-  } else if (player.x + halfWidth > canvas.width) {
-    player.x = canvas.width - halfWidth;
+  // Prevent walking off the outer edges when standing on the outer platforms
+  if (onFirstPlatform && player.x < firstPlatform.x + halfWidth) {
+    player.x = firstPlatform.x + halfWidth;
+  }
+  if (onSecondPlatform && player.x > secondPlatform.x + secondPlatform.width - halfWidth) {
+    player.x = secondPlatform.x + secondPlatform.width - halfWidth;
+  }
+
+  // Keep the player's full drawn body (hat/shadow on left, staff orb on right) inside the canvas
+  const leftMargin = 16;
+  const rightMargin = 21;
+  if (player.x < leftMargin) {
+    player.x = leftMargin;
+  } else if (player.x > canvas.width - rightMargin) {
+    player.x = canvas.width - rightMargin;
   }
 
   // Resolve horizontal collisions against platform sides

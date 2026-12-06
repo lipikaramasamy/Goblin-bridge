@@ -413,6 +413,14 @@ const LEVEL_9_PLATFORMS = [
   { x: 790, y: 285, width: 100, height: 150 }
 ];
 
+const LEVEL_10_PLATFORMS = [
+  { x: 15, y: 340, width: 85, height: 95 },
+  { x: 235, y: 340, width: 90, height: 95 },
+  { x: 460, y: 340, width: 85, height: 95 },
+  { x: 630, y: 285, width: 65, height: 150 },
+  { x: 800, y: 285, width: 90, height: 150 }
+];
+
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
@@ -424,7 +432,7 @@ const LEVELS = [
   { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 110 },
   { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 120 },
   { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 130 },
-  { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 95 }
+  { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 150 }
 ];
 
 let currentLevel = 1;
@@ -531,6 +539,14 @@ const templeTraps = [
 const templeSwitch = { x: 565, y: 285, activated: false };
 const templeGate = { x: 815, y: 225, width: 14, height: 60, isOpen: false };
 
+// Level 10 moving shadow platform, timed traps, and Shadow Guardian boss
+const shadowMovingPlatform = { x: 555, y: 312, width: 65, height: 22, baseY: 312, range: 30, speed: 2.1, prevY: 312 };
+const shadowTraps = [
+  { x: 280, y: 340, halfWidth: 11, height: 14, phase: 0 },
+  { x: 502, y: 340, halfWidth: 11, height: 14, phase: 1.7 }
+];
+const shadowGuardian = { x: 748, y: 248, baseX: 748, baseY: 248, rangeX: 40, rangeY: 42, speed: 2.0, radius: 16 };
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -551,14 +567,13 @@ function updateHud() {
 
 function resetPlayer(level = 1) {
   currentLevel = level;
-  const levelInfo = LEVELS[level - 1];
-  if (level === 1 || level >= 10) {
+  if (level === 1) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
     PORTAL.x = 775;
     PORTAL.y = 320;
-    timeLeft = levelInfo.timer || 55;
+    timeLeft = 55;
   } else if (level === 2) {
     platforms = [...LEVEL_2_PLATFORMS];
     player.x = 85;
@@ -614,7 +629,7 @@ function resetPlayer(level = 1) {
     timeLeft = 120;
     skyMovingPlatform.y = skyMovingPlatform.baseY;
     skyMovingPlatform.prevY = skyMovingPlatform.baseY;
-  } else {
+  } else if (level === 9) {
     platforms = [...LEVEL_9_PLATFORMS];
     player.x = 55;
     player.y = 335;
@@ -625,6 +640,17 @@ function resetPlayer(level = 1) {
     templeMovingPlatform.prevY = templeMovingPlatform.baseY;
     templeSwitch.activated = false;
     templeGate.isOpen = false;
+  } else {
+    platforms = [...LEVEL_10_PLATFORMS];
+    player.x = 45;
+    player.y = 340;
+    PORTAL.x = 852;
+    PORTAL.y = 285;
+    timeLeft = 150;
+    shadowMovingPlatform.y = shadowMovingPlatform.baseY;
+    shadowMovingPlatform.prevY = shadowMovingPlatform.baseY;
+    shadowGuardian.x = shadowGuardian.baseX;
+    shadowGuardian.y = shadowGuardian.baseY;
   }
 
   player.vx = 0;
@@ -656,6 +682,8 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
     landingSurfaces = [...platforms, ...placedBridges, skyMovingPlatform];
   } else if (currentLevel === 9) {
     landingSurfaces = [...platforms, ...placedBridges, templeMovingPlatform];
+  } else if (currentLevel === 10) {
+    landingSurfaces = [...platforms, ...placedBridges, shadowMovingPlatform];
   }
 
   for (let i = 0; i < landingSurfaces.length; i++) {
@@ -681,7 +709,7 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 10) {
+  if (currentLevel === 1) {
     return MIN_BRIDGE_LENGTH;
   }
   if (currentLevel === 8) {
@@ -694,25 +722,31 @@ function getRequiredBridgeLength() {
     if (activePlatformIndex === 2) return 150;
     return 9999;
   }
+  if (currentLevel === 10) {
+    if (activePlatformIndex === 0 || activePlatformIndex === 1) return 135;
+    if (activePlatformIndex === 3) return 105;
+    return 9999;
+  }
   const current = platforms[activePlatformIndex];
   const next = platforms[activePlatformIndex + 1];
   return next ? next.x - (current.x + current.width) : 9999;
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 10) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
   if (currentLevel === 5) return 185;
   if (currentLevel === 8) return 245;
   if (currentLevel === 9) return 230;
+  if (currentLevel === 10) return 175;
   return 240;
 }
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1 || currentLevel >= 10) {
+  if (currentLevel === 1) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -771,6 +805,8 @@ function respawnActiveLevelPlayer() {
     player.x = 65;
   } else if (currentLevel === 5 || currentLevel === 8 || currentLevel === 9) {
     player.x = 55;
+  } else if (currentLevel === 10) {
+    player.x = 45;
   } else {
     player.x = 70;
     for (const p of platforms) {
@@ -797,7 +833,7 @@ function getTempleTrapState(trap) {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || currentLevel >= 10 || isLevelCompleted) return;
+  if (currentLevel < 2 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -923,6 +959,30 @@ function checkLevelHazards() {
         if (overlapsTrapX && overlapsTrapY) {
           hitHazard = true;
           break;
+        }
+      }
+    }
+  }
+
+  // Level 10 timed shadow traps and Shadow Guardian
+  if (!hitHazard && currentLevel === 10) {
+    const dx = player.x - shadowGuardian.x;
+    const dy = playerCenterY - shadowGuardian.y;
+    if (Math.hypot(dx, dy) < shadowGuardian.radius + halfWidth - 3) {
+      hitHazard = true;
+    }
+
+    if (!hitHazard) {
+      for (const trap of shadowTraps) {
+        if (getTempleTrapState(trap) === "active") {
+          const overlapsTrapX =
+            player.x + halfWidth - 3 > trap.x - trap.halfWidth &&
+            player.x - halfWidth + 3 < trap.x + trap.halfWidth;
+          const overlapsTrapY = player.y > trap.y - trap.height && player.y - player.height < trap.y;
+          if (overlapsTrapX && overlapsTrapY) {
+            hitHazard = true;
+            break;
+          }
         }
       }
     }
@@ -1063,7 +1123,9 @@ function updatePlayer(dt) {
     const noBridgeHere =
       (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) ||
       ((currentLevel === 8 || currentLevel === 9) &&
-        (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1));
+        (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1)) ||
+      (currentLevel === 10 &&
+        (activePlatformIndex === 2 || activePlatformIndex >= platforms.length - 1));
     if (noBridgeHere) {
       bridgePreviewLength = 0;
     } else {
@@ -2195,8 +2257,233 @@ function drawTempleMechanics() {
   }
 }
 
+// Level 10 Shadow Kingdom visuals
+function drawShadowKingdomBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#0b0214");
+  skyGrad.addColorStop(0.55, "#240046");
+  skyGrad.addColorStop(1, "#3c096c");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Connected dark castle walls & battlements behind the towers
+  ctx.fillStyle = "#19062b";
+  ctx.fillRect(0, 245, canvas.width, 190);
+  for (let mx = 0; mx < canvas.width; mx += 28) {
+    ctx.fillRect(mx, 231, 16, 14);
+  }
+
+  // Dark castles & magical towers
+  ctx.fillStyle = "#140424";
+  const towers = [
+    { x: 60, y: 125, w: 70, h: 310 },
+    { x: 260, y: 95, w: 90, h: 340 },
+    { x: 515, y: 115, w: 80, h: 320 },
+    { x: 750, y: 85, w: 105, h: 350 }
+  ];
+  for (const t of towers) {
+    ctx.fillRect(t.x, t.y, t.w, t.h);
+    // Pointed spire
+    ctx.beginPath();
+    ctx.moveTo(t.x - 6, t.y);
+    ctx.lineTo(t.x + t.w / 2, t.y - 36);
+    ctx.lineTo(t.x + t.w + 6, t.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing tower rune window
+    ctx.fillStyle = "#c77dff";
+    ctx.fillRect(t.x + t.w / 2 - 5, t.y + 34, 10, 22);
+    ctx.fillStyle = "#140424";
+  }
+
+  // Glowing orange light around the lava river
+  const lavaAura = ctx.createLinearGradient(0, 395, 0, 435);
+  lavaAura.addColorStop(0, "rgba(255, 84, 0, 0)");
+  lavaAura.addColorStop(1, "rgba(255, 110, 0, 0.5)");
+  ctx.fillStyle = lavaAura;
+  ctx.fillRect(0, 395, canvas.width, 40);
+
+  // Glowing lava river at the bottom
+  const lavaGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  lavaGrad.addColorStop(0, "#ffba08");
+  lavaGrad.addColorStop(0.3, "#ff5400");
+  lavaGrad.addColorStop(1, "#6a040f");
+  ctx.fillStyle = lavaGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+
+  // Animated rising lava embers
+  for (let i = 0; i < 10; i++) {
+    const progress = (elapsedTime * 0.45 + i * 0.13) % 1;
+    const ex = 45 + i * 92 + Math.sin(elapsedTime * 2 + i) * 10;
+    const ey = 435 - progress * 85;
+    ctx.fillStyle = `rgba(255, 190, 11, ${(1 - progress) * 0.85})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating purple and golden magical particles
+  for (let i = 0; i < 8; i++) {
+    const px = 70 + i * 110 + Math.cos(elapsedTime * 1.2 + i) * 14;
+    const py = 120 + (i % 3) * 45 + Math.sin(elapsedTime * 1.6 + i) * 12;
+    ctx.fillStyle = i % 2 === 0 ? "rgba(199, 125, 255, 0.8)" : "rgba(255, 215, 0, 0.8)";
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawShadowPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  ctx.fillStyle = "#2b193d";
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = "#9d4edd";
+  ctx.fillRect(x, y, width, 6);
+  ctx.fillStyle = "#ffba08";
+  ctx.fillRect(x, y, width, 2);
+}
+
+function drawShadowHazards() {
+  // Timed floor traps with clear warning indicator
+  for (const trap of shadowTraps) {
+    const state = getTempleTrapState(trap);
+    if (state === "safe") {
+      ctx.fillStyle = "#3c096c";
+      ctx.fillRect(trap.x - trap.halfWidth, trap.y - 3, trap.halfWidth * 2, 3);
+    } else if (state === "warning") {
+      ctx.fillStyle = "#ffbe0b";
+      ctx.fillRect(trap.x - trap.halfWidth, trap.y - 5, trap.halfWidth * 2, 5);
+      ctx.fillStyle = "#ff006e";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", trap.x, trap.y - 10);
+    } else {
+      ctx.fillStyle = "#ff006e";
+      for (let sx = -8; sx <= 8; sx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(trap.x + sx - 4, trap.y);
+        ctx.lineTo(trap.x + sx, trap.y - trap.height);
+        ctx.lineTo(trap.x + sx + 4, trap.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  // Final Shadow Guardian boss
+  const gx = shadowGuardian.x;
+  const gy = shadowGuardian.y;
+  const pulseRadius = 36 + Math.sin(elapsedTime * 4) * 5;
+
+  const gGlow = ctx.createRadialGradient(gx, gy, 4, gx, gy, pulseRadius);
+  gGlow.addColorStop(0, "rgba(199, 125, 255, 0.9)");
+  gGlow.addColorStop(0.55, "rgba(123, 44, 191, 0.45)");
+  gGlow.addColorStop(1, "rgba(123, 44, 191, 0)");
+  ctx.fillStyle = gGlow;
+  ctx.beginPath();
+  ctx.arc(gx, gy, pulseRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Large jagged shadow wings
+  const wingFlap = Math.sin(elapsedTime * 6) * 5;
+  ctx.fillStyle = "#1d0636";
+  ctx.strokeStyle = "#9d4edd";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(gx - 10, gy - 2);
+  ctx.lineTo(gx - 38, gy - 18 + wingFlap);
+  ctx.lineTo(gx - 28, gy + 4 + wingFlap);
+  ctx.lineTo(gx - 34, gy + 14);
+  ctx.lineTo(gx - 10, gy + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(gx + 10, gy - 2);
+  ctx.lineTo(gx + 38, gy - 18 + wingFlap);
+  ctx.lineTo(gx + 28, gy + 4 + wingFlap);
+  ctx.lineTo(gx + 34, gy + 14);
+  ctx.lineTo(gx + 10, gy + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Dark horned creature silhouette
+  ctx.fillStyle = "#10002b";
+  ctx.beginPath();
+  ctx.arc(gx, gy, shadowGuardian.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#c77dff";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Curved horns
+  ctx.fillStyle = "#5a189a";
+  ctx.beginPath();
+  ctx.moveTo(gx - 10, gy - 10);
+  ctx.lineTo(gx - 18, gy - 25);
+  ctx.lineTo(gx - 4, gy - 14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(gx + 10, gy - 10);
+  ctx.lineTo(gx + 18, gy - 25);
+  ctx.lineTo(gx + 4, gy - 14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing crimson guardian eyes
+  ctx.fillStyle = "#ff006e";
+  ctx.beginPath();
+  ctx.arc(gx - 5, gy - 2, 3, 0, Math.PI * 2);
+  ctx.arc(gx + 5, gy - 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawUltimateGoldenPortal(x, groundY) {
+  const centerY = groundY - 38;
+  const aura = ctx.createRadialGradient(x, centerY, 10, x, centerY, 64);
+  aura.addColorStop(0, "rgba(255, 255, 220, 1)");
+  aura.addColorStop(0.45, "rgba(255, 215, 0, 0.65)");
+  aura.addColorStop(1, "rgba(255, 215, 0, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(x, centerY, 64, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#ffd700";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 24, 34, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#fff3b0";
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 18, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 10) {
+    drawShadowKingdomBackground();
+    platforms.forEach((p) => drawShadowPlatform(p.x, p.y, p.width, p.height));
+    drawShadowPlatform(shadowMovingPlatform.x, shadowMovingPlatform.y, shadowMovingPlatform.width, shadowMovingPlatform.height);
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawShadowHazards();
+    drawUltimateGoldenPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 9) {
     drawAncientTempleBackground();
     platforms.forEach((p) => drawTemplePlatform(p.x, p.y, p.width, p.height));
@@ -2397,6 +2684,22 @@ function gameLoop(timestamp) {
       if (onTempleMover) {
         player.y += templeMovingPlatform.y - templeMovingPlatform.prevY;
       }
+    } else if (currentLevel === 10) {
+      shadowMovingPlatform.prevY = shadowMovingPlatform.y;
+      shadowMovingPlatform.y =
+        shadowMovingPlatform.baseY + Math.sin(elapsedTime * shadowMovingPlatform.speed) * shadowMovingPlatform.range;
+      const onShadowMover =
+        player.isOnGround &&
+        player.x + player.width / 2 > shadowMovingPlatform.x &&
+        player.x - player.width / 2 < shadowMovingPlatform.x + shadowMovingPlatform.width &&
+        Math.abs(player.y - shadowMovingPlatform.prevY) <= 6;
+      if (onShadowMover) {
+        player.y += shadowMovingPlatform.y - shadowMovingPlatform.prevY;
+      }
+
+      shadowGuardian.x = shadowGuardian.baseX + Math.sin(elapsedTime * shadowGuardian.speed) * shadowGuardian.rangeX;
+      shadowGuardian.y =
+        shadowGuardian.baseY + Math.cos(elapsedTime * shadowGuardian.speed * 1.3) * shadowGuardian.rangeY;
     }
 
     timeLeft -= dt;

@@ -356,11 +356,20 @@ function drawMagicalParticles() {
   });
 }
 
-// Level 1 platforms
-const platforms = [
+// Level configurations
+const LEVEL_1_PLATFORMS = [
   { x: 40, y: 320, width: 260, height: 115 },
   { x: 600, y: 320, width: 260, height: 115 }
 ];
+
+const LEVEL_2_PLATFORMS = [
+  { x: 30, y: 320, width: 160, height: 30 },
+  { x: 360, y: 320, width: 160, height: 30 },
+  { x: 700, y: 320, width: 170, height: 30 }
+];
+
+let currentLevel = 1;
+let platforms = [...LEVEL_1_PLATFORMS];
 
 // Player state (x is horizontal center, y is bottom/feet position)
 const player = {
@@ -390,16 +399,47 @@ const placedBridges = [];
 
 const PORTAL = { x: 775, y: 320, radiusX: 24, height: 64 };
 let isLevelCompleted = false;
+let score = 0;
+let lives = 3;
+let timeLeft = 55;
+let elapsedTime = 0;
+
+// Level 2 moving obstacles near the river gaps
+const obstacles = [
+  { x: 275, y: 310, baseY: 305, range: 65, speed: 2.3, phase: 0, radius: 14 },
+  { x: 610, y: 310, baseY: 305, range: 70, speed: 2.7, phase: Math.PI, radius: 14 }
+];
 
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
 
-function resetPlayer() {
-  player.x = 135;
+function updateHud() {
+  if (currentLevel === 1) {
+    levelTitle.textContent = "Level 1 - Forest Entrance";
+    hudTimer.hidden = true;
+  } else {
+    levelTitle.textContent = "Level 2 - Broken River";
+    hudTimer.hidden = false;
+    hudTimer.textContent = `Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
+  }
+  hudScore.textContent = `Score: ${score}`;
+  const hearts = Array(Math.max(0, lives)).fill("♥").join(" ");
+  hudLives.textContent = `Lives: ${hearts || "0"}`;
+}
+
+function resetPlayer(level = 1) {
+  currentLevel = level;
+  platforms = level === 1 ? [...LEVEL_1_PLATFORMS] : [...LEVEL_2_PLATFORMS];
+
+  player.x = level === 1 ? 135 : 85;
   player.y = 320;
   player.vy = 0;
   player.isOnGround = true;
+
+  PORTAL.x = level === 1 ? 775 : 815;
+  PORTAL.y = 320;
+
   keys.left = false;
   keys.right = false;
   isPreparingBridge = false;
@@ -407,9 +447,17 @@ function resetPlayer() {
   activePlatformIndex = 0;
   placedBridges.length = 0;
   isLevelCompleted = false;
+  lives = 3;
+  timeLeft = 55;
+  elapsedTime = 0;
+  if (level === 1) {
+    score = 0;
+  }
+
   if (levelCompleteModal) {
     levelCompleteModal.hidden = true;
   }
+  updateHud();
 }
 
 function resolveSurfaceCollisions(prevBottom, halfWidth) {
@@ -437,6 +485,27 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
   }
 }
 
+function getRequiredBridgeLength() {
+  if (currentLevel === 1) {
+    return MIN_BRIDGE_LENGTH;
+  }
+  const current = platforms[activePlatformIndex];
+  const next = platforms[activePlatformIndex + 1];
+  return next ? next.x - (current.x + current.width) : 9999;
+}
+
+function getMaxBridgeLength() {
+  return currentLevel === 1 ? MAX_BRIDGE_LENGTH : 220;
+}
+
+function getBridgeStartX(length) {
+  const p = platforms[activePlatformIndex];
+  if (currentLevel === 1) {
+    return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
+  }
+  return p.x + p.width;
+}
+
 function checkPortalReached() {
   const halfWidth = player.width / 2;
   const overlapsPortalX =
@@ -453,9 +522,54 @@ function checkPortalReached() {
     isPreparingBridge = false;
     bridgePreviewLength = 0;
 
-    const finalScore = 100 + (placedBridges.length > 0 ? 50 : 0);
-    finalScoreText.textContent = `Final Score: ${finalScore}`;
+    const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel === 2 ? Math.ceil(timeLeft) * 2 : 0);
+    score += levelBonus;
+    updateHud();
+
+    completionTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
+    finalScoreText.textContent = `Final Score: ${score}`;
     levelCompleteModal.hidden = false;
+  }
+}
+
+function respawnLevel2Player() {
+  player.x = 85;
+  player.y = 320;
+  player.vy = 0;
+  player.isOnGround = true;
+  keys.left = false;
+  keys.right = false;
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
+}
+
+function checkLevel2Hazards() {
+  if (currentLevel !== 2 || isLevelCompleted) return;
+
+  let hitHazard = player.y >= 435;
+
+  if (!hitHazard) {
+    const halfWidth = player.width / 2;
+    const playerCenterY = player.y - player.height / 2;
+    for (const obs of obstacles) {
+      const dx = player.x - obs.x;
+      const dy = playerCenterY - obs.y;
+      if (Math.hypot(dx, dy) < obs.radius + halfWidth) {
+        hitHazard = true;
+        break;
+      }
+    }
+  }
+
+  if (hitHazard) {
+    lives -= 1;
+    updateHud();
+    if (lives > 0) {
+      respawnLevel2Player();
+    } else {
+      alert("Game Over! You ran out of lives in Broken River.");
+      resetPlayer(2);
+    }
   }
 }
 
@@ -464,7 +578,7 @@ function updatePlayer(dt) {
 
   const halfWidth = player.width / 2;
   const firstPlatform = platforms[0];
-  const secondPlatform = platforms[1];
+  const lastPlatform = platforms[platforms.length - 1];
 
   const prevX = player.x;
   const onFirstPlatform =
@@ -472,11 +586,11 @@ function updatePlayer(dt) {
     player.y === firstPlatform.y &&
     prevX + halfWidth > firstPlatform.x &&
     prevX - halfWidth < firstPlatform.x + firstPlatform.width;
-  const onSecondPlatform =
+  const onLastPlatform =
     player.isOnGround &&
-    player.y === secondPlatform.y &&
-    prevX + halfWidth > secondPlatform.x &&
-    prevX - halfWidth < secondPlatform.x + secondPlatform.width;
+    player.y === lastPlatform.y &&
+    prevX + halfWidth > lastPlatform.x &&
+    prevX - halfWidth < lastPlatform.x + lastPlatform.width;
 
   // 1. Horizontal movement
   let direction = 0;
@@ -492,8 +606,8 @@ function updatePlayer(dt) {
   if (onFirstPlatform && player.x < firstPlatform.x + halfWidth) {
     player.x = firstPlatform.x + halfWidth;
   }
-  if (onSecondPlatform && player.x > secondPlatform.x + secondPlatform.width - halfWidth) {
-    player.x = secondPlatform.x + secondPlatform.width - halfWidth;
+  if (onLastPlatform && player.x > lastPlatform.x + lastPlatform.width - halfWidth) {
+    player.x = lastPlatform.x + lastPlatform.width - halfWidth;
   }
 
   // Keep the player's full drawn body (hat/shadow on left, staff orb on right) inside the canvas
@@ -535,7 +649,11 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, MAX_BRIDGE_LENGTH);
+    if (currentLevel === 2 && activePlatformIndex >= platforms.length - 1) {
+      bridgePreviewLength = 0;
+    } else {
+      bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
+    }
   } else {
     bridgePreviewLength = 0;
   }
@@ -546,14 +664,15 @@ function updatePlayer(dt) {
     player.vy = 0;
   }
 
+  checkLevel2Hazards();
   checkPortalReached();
 }
 
 // Place a permanent wooden bridge if the preview reaches the next platform
 function placeBridge() {
-  if (bridgePreviewLength >= MIN_BRIDGE_LENGTH) {
+  if (bridgePreviewLength >= getRequiredBridgeLength()) {
     const p = platforms[activePlatformIndex];
-    const startX = activePlatformIndex === 0 ? p.x + p.width : p.x - bridgePreviewLength;
+    const startX = getBridgeStartX(bridgePreviewLength);
     placedBridges.push({
       x: startX,
       y: p.y,
@@ -598,7 +717,7 @@ function drawBridgePreview() {
 
   const p = platforms[activePlatformIndex];
   const plankHeight = 14;
-  const startX = activePlatformIndex === 0 ? p.x + p.width : p.x - bridgePreviewLength;
+  const startX = getBridgeStartX(bridgePreviewLength);
   const startY = p.y;
 
   ctx.save();
@@ -609,7 +728,7 @@ function drawBridgePreview() {
   ctx.fillRect(startX, startY, bridgePreviewLength, plankHeight);
 
   // Dashed outline turns green once the bridge reaches the next platform
-  ctx.strokeStyle = bridgePreviewLength >= MIN_BRIDGE_LENGTH ? "#70e000" : "#f4c430";
+  ctx.strokeStyle = bridgePreviewLength >= getRequiredBridgeLength() ? "#70e000" : "#f4c430";
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(startX, startY, bridgePreviewLength, plankHeight);
@@ -617,17 +736,123 @@ function drawBridgePreview() {
   ctx.restore();
 }
 
-// Draw the complete Level 1 scene
+// Level 2 waterfalls, floating grassy platforms, river rocks, and moving obstacles
+function drawWaterfalls() {
+  const falls = [
+    { x: 250, width: 32 },
+    { x: 640, width: 38 }
+  ];
+
+  for (const f of falls) {
+    const fallGrad = ctx.createLinearGradient(f.x, 235, f.x, 432);
+    fallGrad.addColorStop(0, "rgba(180, 240, 255, 0.75)");
+    fallGrad.addColorStop(1, "rgba(72, 202, 228, 0.85)");
+    ctx.fillStyle = fallGrad;
+    ctx.fillRect(f.x, 235, f.width, 197);
+
+    // Foam splash at the river base
+    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+    ctx.beginPath();
+    ctx.ellipse(f.x + f.width / 2, 432, f.width * 0.75, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFloatingPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(x + width / 2, y + height + 8, width * 0.45, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rocky underside
+  ctx.fillStyle = "#4a5759";
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + 12);
+  ctx.lineTo(x + width - 6, y + 12);
+  ctx.lineTo(x + width - 20, y + height);
+  ctx.lineTo(x + 20, y + height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wooden rim
+  ctx.fillStyle = "#7f4f24";
+  ctx.fillRect(x, y + 6, width, 10);
+
+  // Lush grass top
+  ctx.fillStyle = "#38b000";
+  ctx.fillRect(x - 3, y, width + 6, 8);
+  ctx.fillStyle = "#70e000";
+  for (let gx = x; gx < x + width; gx += 16) {
+    ctx.beginPath();
+    ctx.arc(gx + 6, y + 6, 5, 0, Math.PI);
+    ctx.fill();
+  }
+}
+
+function drawRiverRocks() {
+  drawRock(230, 434, 1.5);
+  drawRock(320, 436, 1.2);
+  drawRock(560, 435, 1.4);
+  drawRock(660, 434, 1.1);
+}
+
+function drawObstacles() {
+  for (const obs of obstacles) {
+    // Wing silhouettes
+    ctx.fillStyle = "#3c096c";
+    ctx.beginPath();
+    ctx.moveTo(obs.x - 10, obs.y);
+    ctx.lineTo(obs.x - 24, obs.y - 10);
+    ctx.lineTo(obs.x - 18, obs.y + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(obs.x + 10, obs.y);
+    ctx.lineTo(obs.x + 24, obs.y - 10);
+    ctx.lineTo(obs.x + 18, obs.y + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Goblin spirit body
+    ctx.fillStyle = "#9d0208";
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing eyes
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(obs.x - 4, obs.y - 2, 2.5, 0, Math.PI * 2);
+    ctx.arc(obs.x + 4, obs.y - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Draw the complete scene for the active level
 function drawScene() {
   drawSkyAndClouds();
   drawMountains();
+  if (currentLevel === 2) {
+    drawWaterfalls();
+  }
   drawForestLayer();
   drawRiver();
-  platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
-  drawPlacedBridges();
-  drawBridgePreview();
-  drawDecorations();
-  drawPortal(775, 320);
+
+  if (currentLevel === 1) {
+    platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawDecorations();
+  } else {
+    drawRiverRocks();
+    platforms.forEach((p) => drawFloatingPlatform(p.x, p.y, p.width, p.height));
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawObstacles();
+  }
+
+  drawPortal(PORTAL.x, PORTAL.y);
   drawPlayer(player.x, player.y);
   drawMagicalParticles();
 }
@@ -640,6 +865,24 @@ function gameLoop(timestamp) {
   }
   const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
   lastTimestamp = timestamp;
+
+  if (currentLevel === 2 && !isLevelCompleted) {
+    elapsedTime += dt;
+    for (const obs of obstacles) {
+      obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+    }
+
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateHud();
+      alert("Time's up! Try Broken River again.");
+      resetPlayer(2);
+      lastTimestamp = 0;
+    } else {
+      updateHud();
+    }
+  }
 
   updatePlayer(dt);
   drawScene();
@@ -685,17 +928,34 @@ window.addEventListener("blur", () => {
 // Menu and screen elements
 const mainMenu = document.getElementById("mainMenu");
 const gameScreen = document.getElementById("gameScreen");
+const levelTitle = document.getElementById("levelTitle");
+const hudScore = document.getElementById("hudScore");
+const hudTimer = document.getElementById("hudTimer");
+const hudLives = document.getElementById("hudLives");
 const playButton = document.getElementById("playButton");
 const levelButton = document.getElementById("levelButton");
 const instructionsButton = document.getElementById("instructionsButton");
 const soundButton = document.getElementById("soundButton");
 const backButton = document.getElementById("backButton");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
+const completionTitle = document.getElementById("completionTitle");
 const finalScoreText = document.getElementById("finalScoreText");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const completionBackButton = document.getElementById("completionBackButton");
 
 let isSoundOn = true;
+
+function startLevel(level) {
+  mainMenu.hidden = true;
+  gameScreen.hidden = false;
+  resetPlayer(level);
+  lastTimestamp = 0;
+  isGameRunning = true;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+  }
+  animationFrameId = requestAnimationFrame(gameLoop);
+}
 
 function returnToMainMenu() {
   isGameRunning = false;
@@ -708,26 +968,20 @@ function returnToMainMenu() {
   mainMenu.hidden = false;
 }
 
-// PLAY GAME: hide menu, show game screen, and start the game loop
-playButton.addEventListener("click", () => {
-  mainMenu.hidden = true;
-  gameScreen.hidden = false;
-  resetPlayer();
-  lastTimestamp = 0;
-  isGameRunning = true;
-  if (animationFrameId !== null) {
-    cancelAnimationFrame(animationFrameId);
-  }
-  animationFrameId = requestAnimationFrame(gameLoop);
-});
+// PLAY GAME: hide menu, show game screen, and start Level 1
+playButton.addEventListener("click", () => startLevel(1));
 
 // BACK TO MENU: stop game loop, hide game screen, and return to main menu
 backButton.addEventListener("click", returnToMainMenu);
 completionBackButton.addEventListener("click", returnToMainMenu);
 
-// NEXT LEVEL: Level 2 coming soon
+// NEXT LEVEL: advance from Level 1 to Level 2
 nextLevelButton.addEventListener("click", () => {
-  alert("Level 2 is coming soon!");
+  if (currentLevel === 1) {
+    startLevel(2);
+  } else {
+    alert("Level 3 is coming soon!");
+  }
 });
 
 // SELECT LEVEL: temporary Coming Soon message

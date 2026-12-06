@@ -42,9 +42,10 @@
     <div class="game-hud">
       <h2 id="levelTitle">Level 1 - Forest Entrance</h2>
       <div class="hud-stats" aria-label="Level Status">
-        <span class="hud-badge">Planks: 5</span>
-        <span class="hud-badge">Lives: ♥ ♥ ♥</span>
-        <span class="hud-badge">Goal: Golden Portal</span>
+        <span id="hudScore" class="hud-badge">Score: 0</span>
+        <span id="hudTimer" class="hud-badge" hidden>Time: 55s</span>
+        <span id="hudLives" class="hud-badge">Lives: ♥ ♥ ♥</span>
+        <span id="hudGoal" class="hud-badge">Goal: Golden Portal</span>
       </div>
     </div>
 
@@ -56,7 +57,7 @@
 
     <div id="levelCompleteModal" class="level-complete-modal" hidden>
       <div class="modal-card">
-        <h3>LEVEL 1 COMPLETED!</h3>
+        <h3 id="completionTitle">LEVEL 1 COMPLETED!</h3>
         <p class="completion-text">You reached the Golden Portal safely!</p>
         <p id="finalScoreText" class="final-score">Final Score: 100</p>
         <div class="completion-buttons">

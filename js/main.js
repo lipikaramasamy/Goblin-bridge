@@ -387,6 +387,12 @@ const LEVEL_5_PLATFORMS = [
   { x: 775, y: 325, width: 105, height: 110 }
 ];
 
+const LEVEL_6_PLATFORMS = [
+  { x: 25, y: 325, baseY: 325, width: 145, height: 32, sinkable: false },
+  { x: 365, y: 325, baseY: 325, width: 155, height: 32, sinkable: true, maxSinkY: 385 },
+  { x: 715, y: 325, baseY: 325, width: 165, height: 32, sinkable: false }
+];
+
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
@@ -394,7 +400,7 @@ const LEVELS = [
   { id: 3, name: "Crystal Cave", difficulty: "Hard", timer: 65 },
   { id: 4, name: "Goblin Village", difficulty: "Hard", timer: 75 },
   { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
-  { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 75 },
+  { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 100 },
   { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 80 },
   { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 85 },
   { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 90 },
@@ -472,6 +478,12 @@ const fortressTraps = [
   { x: 575, y: 325, halfWidth: 10, height: 12 }
 ];
 
+// Level 6 moving swamp obstacles
+const swampObstacles = [
+  { x: 268, y: 300, baseY: 300, range: 65, speed: 2.9, phase: 0, radius: 13 },
+  { x: 618, y: 300, baseY: 300, range: 68, speed: 3.2, phase: Math.PI, radius: 13 }
+];
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -493,7 +505,7 @@ function updateHud() {
 function resetPlayer(level = 1) {
   currentLevel = level;
   const levelInfo = LEVELS[level - 1];
-  if (level === 1 || level >= 6) {
+  if (level === 1 || level >= 7) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
@@ -523,13 +535,20 @@ function resetPlayer(level = 1) {
     timeLeft = 75;
     goblinPatrols[0].x = 460;
     goblinPatrols[0].vx = 85;
-  } else {
+  } else if (level === 5) {
     platforms = [...LEVEL_5_PLATFORMS];
     player.x = 55;
     player.y = 325;
     PORTAL.x = 842;
     PORTAL.y = 325;
     timeLeft = 90;
+  } else {
+    platforms = LEVEL_6_PLATFORMS.map((p) => ({ ...p }));
+    player.x = 70;
+    player.y = 325;
+    PORTAL.x = 825;
+    PORTAL.y = 325;
+    timeLeft = 100;
   }
 
   player.vy = 0;
@@ -580,7 +599,7 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 6) {
+  if (currentLevel === 1 || currentLevel >= 7) {
     return MIN_BRIDGE_LENGTH;
   }
   const current = platforms[activePlatformIndex];
@@ -589,16 +608,17 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 6) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1 || currentLevel >= 7) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
-  return 185;
+  if (currentLevel === 5) return 185;
+  return 240;
 }
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1 || currentLevel >= 6) {
+  if (currentLevel === 1 || currentLevel >= 7) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -655,8 +675,15 @@ function respawnActiveLevelPlayer() {
     player.x = 80;
   } else if (currentLevel === 4) {
     player.x = 65;
-  } else {
+  } else if (currentLevel === 5) {
     player.x = 55;
+  } else {
+    player.x = 70;
+    for (const p of platforms) {
+      if (p.sinkable) {
+        p.y = p.baseY;
+      }
+    }
   }
   player.y = platforms[0].y;
   player.vy = 0;
@@ -668,7 +695,7 @@ function respawnActiveLevelPlayer() {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || currentLevel >= 6 || isLevelCompleted) return;
+  if (currentLevel < 2 || currentLevel >= 7 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -748,14 +775,25 @@ function checkLevelHazards() {
     }
   }
 
+  // Level 6 moving swamp obstacles
+  if (!hitHazard && currentLevel === 6) {
+    for (const obs of swampObstacles) {
+      const dx = player.x - obs.x;
+      const dy = playerCenterY - obs.y;
+      if (Math.hypot(dx, dy) < obs.radius + halfWidth - 3) {
+        hitHazard = true;
+        break;
+      }
+    }
+  }
+
   if (hitHazard) {
     lives -= 1;
     updateHud();
     if (lives > 0) {
       respawnActiveLevelPlayer();
     } else {
-      const levelNames = { 2: "Broken River", 3: "Crystal Cave", 4: "Goblin Village", 5: "Goblin Fortress" };
-      alert(`Game Over! You ran out of lives in ${levelNames[currentLevel]}.`);
+      alert(`Game Over! You ran out of lives in ${LEVELS[currentLevel - 1].name}.`);
       resetPlayer(currentLevel);
     }
   }
@@ -837,7 +875,7 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    if (currentLevel >= 2 && currentLevel <= 5 && activePlatformIndex >= platforms.length - 1) {
+    if (currentLevel >= 2 && currentLevel <= 6 && activePlatformIndex >= platforms.length - 1) {
       bridgePreviewLength = 0;
     } else {
       bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
@@ -1447,8 +1485,153 @@ function drawFortressHazards() {
   }
 }
 
+// Level 6 Haunted Swamp visuals
+function drawTwistedTree(x, groundY, scale) {
+  ctx.strokeStyle = "#16261f";
+  ctx.lineWidth = 10 * scale;
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(x, groundY);
+  ctx.quadraticCurveTo(x - 16 * scale, groundY - 60 * scale, x + 8 * scale, groundY - 125 * scale);
+  ctx.stroke();
+
+  ctx.lineWidth = 5 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - 4 * scale, groundY - 75 * scale);
+  ctx.quadraticCurveTo(x - 36 * scale, groundY - 95 * scale, x - 48 * scale, groundY - 115 * scale);
+  ctx.moveTo(x + 4 * scale, groundY - 95 * scale);
+  ctx.quadraticCurveTo(x + 34 * scale, groundY - 110 * scale, x + 44 * scale, groundY - 135 * scale);
+  ctx.stroke();
+
+  // Hanging swamp moss
+  ctx.strokeStyle = "rgba(82, 183, 136, 0.45)";
+  ctx.lineWidth = 2;
+  for (let mx = -36; mx <= 36; mx += 18) {
+    ctx.beginPath();
+    ctx.moveTo(x + mx * scale, groundY - 108 * scale);
+    ctx.lineTo(x + mx * scale, groundY - 82 * scale);
+    ctx.stroke();
+  }
+}
+
+function drawGlowingSwampMushroom(x, groundY, color) {
+  const glow = ctx.createRadialGradient(x, groundY - 10, 2, x, groundY - 10, 22);
+  glow.addColorStop(0, color);
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, groundY - 10, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#d8f3dc";
+  ctx.fillRect(x - 2.5, groundY - 9, 5, 9);
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, groundY - 9, 8, Math.PI, 0);
+  ctx.fill();
+}
+
+function drawHauntedSwampBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#0a1412");
+  skyGrad.addColorStop(0.55, "#162b24");
+  skyGrad.addColorStop(1, "#1e3a2f");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Twisted background swamp trees
+  drawTwistedTree(115, 435, 1.1);
+  drawTwistedTree(315, 435, 0.9);
+  drawTwistedTree(590, 435, 1.05);
+  drawTwistedTree(810, 435, 0.95);
+
+  // Murky swamp water
+  const swampGrad = ctx.createLinearGradient(0, 435, 0, canvas.height);
+  swampGrad.addColorStop(0, "#2d6a4f");
+  swampGrad.addColorStop(0.5, "#1b4332");
+  swampGrad.addColorStop(1, "#081c15");
+  ctx.fillStyle = swampGrad;
+  ctx.fillRect(0, 435, canvas.width, 65);
+
+  // Green fog layers over the swamp
+  ctx.fillStyle = "rgba(116, 198, 157, 0.16)";
+  ctx.fillRect(0, 395, canvas.width, 45);
+  ctx.fillStyle = "rgba(82, 183, 136, 0.12)";
+  ctx.fillRect(0, 365, canvas.width, 40);
+}
+
+function drawSwampPlatform(p) {
+  drawFloatingPlatform(p.x, p.y, p.width, p.height);
+  if (p.sinkable) {
+    // Subtle amber indicator stripe to show sinking bog platform
+    ctx.fillStyle = "rgba(255, 209, 102, 0.45)";
+    ctx.fillRect(p.x + 12, p.y + 8, p.width - 24, 3);
+  }
+}
+
+function drawSwampDecorations() {
+  drawGlowingSwampMushroom(platforms[0].x + 25, platforms[0].y, "#70e000");
+  drawGlowingSwampMushroom(platforms[1].x + 30, platforms[1].y, "#4cc9f0");
+  drawGlowingSwampMushroom(platforms[2].x + 35, platforms[2].y, "#70e000");
+
+  // Animated swamp fireflies
+  const fireflies = [
+    { x: 160, y: 240, phase: 0 },
+    { x: 280, y: 210, phase: 1.4 },
+    { x: 450, y: 230, phase: 2.6 },
+    { x: 640, y: 205, phase: 3.8 },
+    { x: 790, y: 235, phase: 4.9 }
+  ];
+  for (const f of fireflies) {
+    const fx = f.x + Math.sin(elapsedTime * 1.5 + f.phase) * 14;
+    const fy = f.y + Math.cos(elapsedTime * 2.0 + f.phase) * 10;
+    ctx.fillStyle = "rgba(181, 255, 107, 0.85)";
+    ctx.beginPath();
+    ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawSwampObstacles() {
+  for (const obs of swampObstacles) {
+    const glow = ctx.createRadialGradient(obs.x, obs.y, 2, obs.x, obs.y, 24);
+    glow.addColorStop(0, "rgba(112, 224, 0, 0.75)");
+    glow.addColorStop(1, "rgba(112, 224, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#2d6a4f";
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#b5ff6b";
+    ctx.beginPath();
+    ctx.arc(obs.x - 4, obs.y - 2, 2.3, 0, Math.PI * 2);
+    ctx.arc(obs.x + 4, obs.y - 2, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 6) {
+    drawHauntedSwampBackground();
+    platforms.forEach((p) => drawSwampPlatform(p));
+    drawSwampDecorations();
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawSwampObstacles();
+    drawPortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 5) {
     drawGoblinFortressBackground();
     platforms.forEach((p) => drawFortressPlatform(p.x, p.y, p.width, p.height));
@@ -1494,7 +1677,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
 
-  if (currentLevel === 1 || currentLevel >= 6) {
+  if (currentLevel === 1 || currentLevel >= 7) {
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
@@ -1544,6 +1727,25 @@ function gameLoop(timestamp) {
     } else if (currentLevel === 5) {
       for (const obs of fortressObstacles) {
         obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
+    } else if (currentLevel === 6) {
+      for (const obs of swampObstacles) {
+        obs.y = obs.baseY + Math.sin(elapsedTime * obs.speed + obs.phase) * obs.range;
+      }
+
+      // Sinking platform gradually sinks when stood on, and floats back up when left
+      const sinkPlatform = platforms[1];
+      const standingOnSink =
+        player.isOnGround &&
+        activePlatformIndex === 1 &&
+        Math.abs(player.y - sinkPlatform.y) <= 4;
+
+      if (standingOnSink && sinkPlatform.y < sinkPlatform.maxSinkY) {
+        const delta = Math.min(26 * dt, sinkPlatform.maxSinkY - sinkPlatform.y);
+        sinkPlatform.y += delta;
+        player.y += delta;
+      } else if (!standingOnSink && sinkPlatform.y > sinkPlatform.baseY) {
+        sinkPlatform.y = Math.max(sinkPlatform.baseY, sinkPlatform.y - 20 * dt);
       }
     }
 

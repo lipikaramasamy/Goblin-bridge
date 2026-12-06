@@ -715,6 +715,8 @@ function resetPlayer(level = 1) {
   isLevelCompleted = false;
   isGameOver = false;
   isPaused = false;
+  hasPlayedFallSound = false;
+  footstepTimer = 0;
   lives = 3;
   elapsedTime = 0;
   if (level === 1) {
@@ -894,6 +896,8 @@ function checkPortalReached() {
     }
     nextLevelButton.hidden = currentLevel >= LEVELS.length;
     levelCompleteModal.hidden = false;
+    stopBgMusic();
+    playWinSound();
     startCelebration();
   }
 }
@@ -921,6 +925,8 @@ function respawnActiveLevelPlayer() {
   player.vx = 0;
   player.vy = 0;
   player.isOnGround = true;
+  hasPlayedFallSound = false;
+  footstepTimer = 0;
   keys.left = false;
   keys.right = false;
   isPreparingBridge = false;
@@ -940,6 +946,8 @@ function triggerGameOver(message) {
   keys.right = false;
   isPreparingBridge = false;
   bridgePreviewLength = 0;
+  stopBgMusic();
+  playGameOverSound();
   gameOverMessage.textContent = message || "Oops! All Lives Lost! Don't give up. Try again!";
   gameOverModal.hidden = false;
 }
@@ -1104,6 +1112,7 @@ function checkLevelHazards() {
     lives -= 1;
     updateHud();
     if (lives > 0) {
+      playDefeatSound();
       respawnActiveLevelPlayer();
     } else {
       triggerGameOver("Oops! All Lives Lost! Don't give up. Try again!");
@@ -1228,6 +1237,24 @@ function updatePlayer(dt) {
 
   // Resolve vertical landing on platforms and all placed bridges when falling from above
   resolveSurfaceCollisions(prevBottom, halfWidth);
+
+  if (player.isOnGround) {
+    hasPlayedFallSound = false;
+  } else if (player.vy > 140 && !hasPlayedFallSound) {
+    hasPlayedFallSound = true;
+    playFallSound();
+  }
+
+  // Running footsteps while moving on ground
+  if (player.isOnGround && direction !== 0) {
+    footstepTimer -= dt;
+    if (footstepTimer <= 0) {
+      playFootstepSound();
+      footstepTimer = 0.24;
+    }
+  } else {
+    footstepTimer = 0;
+  }
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
@@ -2855,6 +2882,8 @@ window.addEventListener("keydown", (e) => {
     if (player.isOnGround) {
       player.vy = player.jumpForce;
       player.isOnGround = false;
+      hasPlayedFallSound = false;
+      playJumpSound();
     }
   }
 });
@@ -2917,6 +2946,108 @@ const pauseRestartButton = document.getElementById("pauseRestartButton");
 const pauseBackButton = document.getElementById("pauseBackButton");
 
 let isSoundOn = true;
+
+// Phase 17: Web Audio API Sound Effects & Fantasy Background Music
+let audioCtx = null;
+let masterGain = null;
+let bgMusicInterval = null;
+let bgNoteIndex = 0;
+let hasPlayedFallSound = false;
+let footstepTimer = 0;
+let lastDefeatSoundTime = 0;
+
+const BG_MELODY_FREQS = [220, 261.63, 329.63, 392, 329.63, 261.63, 293.66, 349.23];
+
+function ensureAudioContext() {
+  if (!isSoundOn) return null;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioCtx = new AudioContextClass();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.6;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.2, delay = 0) {
+  if (!isSoundOn) return;
+  const ctxAudio = ensureAudioContext();
+  if (!ctxAudio || !masterGain) return;
+
+  const start = ctxAudio.currentTime + delay;
+  const osc = ctxAudio.createOscillator();
+  const gain = ctxAudio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, start);
+  if (freqEnd !== freqStart) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), start + duration);
+  }
+
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+  osc.connect(gain);
+  gain.connect(masterGain);
+  osc.start(start);
+  osc.stop(start + duration + 0.02);
+}
+
+function playJumpSound() {
+  playTone(250, 520, 0.13, "triangle", 0.22);
+}
+
+function playFootstepSound() {
+  playTone(130, 85, 0.055, "triangle", 0.09);
+}
+
+function playFallSound() {
+  playTone(420, 140, 0.28, "sine", 0.14);
+}
+
+function playDefeatSound() {
+  const now = performance.now();
+  if (now - lastDefeatSoundTime < 300) return;
+  lastDefeatSoundTime = now;
+  playTone(240, 105, 0.22, "sawtooth", 0.16);
+}
+
+function playWinSound() {
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq, idx) => {
+    playTone(freq, freq, 0.22, "triangle", 0.22, idx * 0.1);
+  });
+}
+
+function playGameOverSound() {
+  const notes = [329.63, 293.66, 261.63, 220];
+  notes.forEach((freq, idx) => {
+    playTone(freq, freq * 0.94, 0.26, "sawtooth", 0.14, idx * 0.14);
+  });
+}
+
+function startBgMusic() {
+  if (!isSoundOn || bgMusicInterval !== null) return;
+  ensureAudioContext();
+  bgMusicInterval = setInterval(() => {
+    if (!isSoundOn || !isGameRunning || isPaused || isLevelCompleted || isGameOver) return;
+    const freq = BG_MELODY_FREQS[bgNoteIndex % BG_MELODY_FREQS.length];
+    bgNoteIndex += 1;
+    playTone(freq, freq, 0.26, "sine", 0.045);
+  }, 340);
+}
+
+function stopBgMusic() {
+  if (bgMusicInterval !== null) {
+    clearInterval(bgMusicInterval);
+    bgMusicInterval = null;
+  }
+}
 
 // Phase 13 Celebration animation state (confetti, party poppers, stars, fireworks)
 const CELEBRATION_COLORS = ["#ffd700", "#ff4d6d", "#4cc9f0", "#70e000", "#c77dff", "#ff9f1c"];
@@ -3152,6 +3283,7 @@ function pauseGame() {
   keys.right = false;
   isPreparingBridge = false;
   bridgePreviewLength = 0;
+  stopBgMusic();
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
@@ -3164,18 +3296,22 @@ function resumeGame() {
   isPaused = false;
   pauseModal.hidden = true;
   lastTimestamp = 0;
+  startBgMusic();
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 function startLevel(level) {
   if (level < 1 || level > highestUnlockedLevel) return;
   stopCelebration();
+  stopBgMusic();
   mainMenu.hidden = true;
   levelSelectScreen.hidden = true;
   gameScreen.hidden = false;
   resetPlayer(level);
   lastTimestamp = 0;
   isGameRunning = true;
+  bgNoteIndex = 0;
+  startBgMusic();
   if (animationFrameId !== null) {
     cancelAnimationFrame(animationFrameId);
   }
@@ -3184,6 +3320,7 @@ function startLevel(level) {
 
 function returnToMainMenu() {
   stopCelebration();
+  stopBgMusic();
   isGameRunning = false;
   isPaused = false;
   if (animationFrameId !== null) {
@@ -3200,6 +3337,7 @@ function returnToMainMenu() {
 
 function openLevelSelectFromModal() {
   stopCelebration();
+  stopBgMusic();
   isGameRunning = false;
   isPaused = false;
   if (animationFrameId !== null) {
@@ -3260,8 +3398,16 @@ instructionsButton.addEventListener("click", () => {
   );
 });
 
-// SOUND: toggle between ON and OFF text
+// SOUND: toggle between ON and OFF text and mute/unmute audio
 soundButton.addEventListener("click", () => {
   isSoundOn = !isSoundOn;
   soundButton.textContent = isSoundOn ? "SOUND: ON" : "SOUND: OFF";
+  if (masterGain && audioCtx) {
+    masterGain.gain.setValueAtTime(isSoundOn ? 0.6 : 0, audioCtx.currentTime);
+  }
+  if (!isSoundOn) {
+    stopBgMusic();
+  } else if (isGameRunning && !isPaused && !isLevelCompleted && !isGameOver) {
+    startBgMusic();
+  }
 });

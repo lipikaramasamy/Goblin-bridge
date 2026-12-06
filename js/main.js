@@ -383,8 +383,10 @@ const keys = {
 
 let isPreparingBridge = false;
 let bridgePreviewLength = 0;
+const MIN_BRIDGE_LENGTH = 300;
 const MAX_BRIDGE_LENGTH = 320;
 let activePlatformIndex = 0;
+const placedBridges = [];
 
 let isGameRunning = false;
 let animationFrameId = null;
@@ -400,6 +402,7 @@ function resetPlayer() {
   isPreparingBridge = false;
   bridgePreviewLength = 0;
   activePlatformIndex = 0;
+  placedBridges.length = 0;
 }
 
 function updatePlayer(dt) {
@@ -471,22 +474,25 @@ function updatePlayer(dt) {
   player.y += player.vy * dt;
   player.isOnGround = false;
 
-  // Resolve vertical landing on both platforms when falling from above
-  for (let i = 0; i < platforms.length; i++) {
-    const p = platforms[i];
+  // Resolve vertical landing on platforms and placed bridges when falling from above
+  const landingSurfaces = [...platforms, ...placedBridges];
+  for (let i = 0; i < landingSurfaces.length; i++) {
+    const surface = landingSurfaces[i];
     const playerLeft = player.x - halfWidth;
     const playerRight = player.x + halfWidth;
     const playerBottom = player.y;
-    const platformTop = p.y;
+    const surfaceTop = surface.y;
 
-    const withinPlatformX = playerRight > p.x && playerLeft < p.x + p.width;
-    const fallingOntoTop = player.vy >= 0 && prevBottom <= platformTop + 4 && playerBottom >= platformTop;
+    const withinSurfaceX = playerRight > surface.x && playerLeft < surface.x + surface.width;
+    const fallingOntoTop = player.vy >= 0 && prevBottom <= surfaceTop + 4 && playerBottom >= surfaceTop;
 
-    if (withinPlatformX && fallingOntoTop) {
-      player.y = platformTop;
+    if (withinSurfaceX && fallingOntoTop) {
+      player.y = surfaceTop;
       player.vy = 0;
       player.isOnGround = true;
-      activePlatformIndex = i;
+      if (i < platforms.length) {
+        activePlatformIndex = i;
+      }
       break;
     }
   }
@@ -505,6 +511,49 @@ function updatePlayer(dt) {
   }
 }
 
+// Place a permanent wooden bridge if the preview reaches the next platform
+function placeBridge() {
+  if (bridgePreviewLength >= MIN_BRIDGE_LENGTH) {
+    const p = platforms[activePlatformIndex];
+    const startX = activePlatformIndex === 0 ? p.x + p.width : p.x - bridgePreviewLength;
+    placedBridges.push({
+      x: startX,
+      y: p.y,
+      width: bridgePreviewLength,
+      height: 14
+    });
+  }
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
+}
+
+// Draw all placed wooden bridges
+function drawPlacedBridges() {
+  for (const b of placedBridges) {
+    // Subtle drop shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+    ctx.fillRect(b.x, b.y + 4, b.width, b.height);
+
+    // Main wooden plank body
+    ctx.fillStyle = "#7f4f24";
+    ctx.fillRect(b.x, b.y, b.width, b.height);
+
+    // Top highlight
+    ctx.fillStyle = "#9c6644";
+    ctx.fillRect(b.x, b.y, b.width, 4);
+
+    // Vertical plank dividers
+    ctx.strokeStyle = "#582f0e";
+    ctx.lineWidth = 2;
+    for (let plankX = b.x + 24; plankX < b.x + b.width; plankX += 24) {
+      ctx.beginPath();
+      ctx.moveTo(plankX, b.y);
+      ctx.lineTo(plankX, b.y + b.height);
+      ctx.stroke();
+    }
+  }
+}
+
 // Draw a simple wooden bridge preview near the edge of the current platform
 function drawBridgePreview() {
   if (!isPreparingBridge || bridgePreviewLength <= 0) return;
@@ -512,7 +561,7 @@ function drawBridgePreview() {
   const p = platforms[activePlatformIndex];
   const plankHeight = 14;
   const startX = activePlatformIndex === 0 ? p.x + p.width : p.x - bridgePreviewLength;
-  const startY = p.y + 6;
+  const startY = p.y;
 
   ctx.save();
   ctx.globalAlpha = 0.78;
@@ -537,6 +586,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
   platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
+  drawPlacedBridges();
   drawBridgePreview();
   drawDecorations();
   drawPortal(775, 320);
@@ -583,8 +633,7 @@ window.addEventListener("keyup", (e) => {
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
   } else if (e.key === "e" || e.key === "E") {
-    isPreparingBridge = false;
-    bridgePreviewLength = 0;
+    placeBridge();
   }
 });
 

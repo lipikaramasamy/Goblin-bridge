@@ -515,6 +515,7 @@ const placedBridges = [];
 
 const PORTAL = { x: 775, y: 320, radiusX: 24, height: 64 };
 let isLevelCompleted = false;
+let isGameOver = false;
 let score = 0;
 let lives = 3;
 let timeLeft = 55;
@@ -711,6 +712,7 @@ function resetPlayer(level = 1) {
   activePlatformIndex = 0;
   placedBridges.length = 0;
   isLevelCompleted = false;
+  isGameOver = false;
   lives = 3;
   elapsedTime = 0;
   if (level === 1) {
@@ -719,6 +721,9 @@ function resetPlayer(level = 1) {
 
   if (levelCompleteModal) {
     levelCompleteModal.hidden = true;
+  }
+  if (gameOverModal) {
+    gameOverModal.hidden = true;
   }
   updateHud();
 }
@@ -924,8 +929,18 @@ function getTempleTrapState(trap) {
   return "active";
 }
 
+function triggerGameOver(message) {
+  isGameOver = true;
+  keys.left = false;
+  keys.right = false;
+  isPreparingBridge = false;
+  bridgePreviewLength = 0;
+  gameOverMessage.textContent = message || "Oops! All Lives Lost! Don't give up. Try again!";
+  gameOverModal.hidden = false;
+}
+
 function checkLevelHazards() {
-  if (currentLevel < 2 || isLevelCompleted) return;
+  if (currentLevel < 2 || isLevelCompleted || isGameOver) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -1086,14 +1101,13 @@ function checkLevelHazards() {
     if (lives > 0) {
       respawnActiveLevelPlayer();
     } else {
-      alert(`Game Over! You ran out of lives in ${LEVELS[currentLevel - 1].name}.`);
-      resetPlayer(currentLevel);
+      triggerGameOver("Oops! All Lives Lost! Don't give up. Try again!");
     }
   }
 }
 
 function updatePlayer(dt) {
-  if (isLevelCompleted) return;
+  if (isLevelCompleted || isGameOver) return;
 
   const halfWidth = player.width / 2;
   const firstPlatform = platforms[0];
@@ -2701,7 +2715,7 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
   lastTimestamp = timestamp;
 
-  if (currentLevel >= 2 && !isLevelCompleted) {
+  if (currentLevel >= 2 && !isLevelCompleted && !isGameOver) {
     elapsedTime += dt;
     if (currentLevel === 2 || currentLevel === 3) {
       const activeObstacles = currentLevel === 2 ? obstacles : crystalObstacles;
@@ -2800,9 +2814,7 @@ function gameLoop(timestamp) {
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateHud();
-      alert(`Time's up! Try ${LEVELS[currentLevel - 1].name} again.`);
-      resetPlayer(currentLevel);
-      lastTimestamp = 0;
+      triggerGameOver("Time's up! Don't give up. Try again!");
     } else {
       updateHud();
     }
@@ -2877,6 +2889,10 @@ const nextLevelButton = document.getElementById("nextLevelButton");
 const replayLevelButton = document.getElementById("replayLevelButton");
 const victoryLevelSelectButton = document.getElementById("victoryLevelSelectButton");
 const completionBackButton = document.getElementById("completionBackButton");
+const gameOverModal = document.getElementById("gameOverModal");
+const gameOverMessage = document.getElementById("gameOverMessage");
+const restartLevelButton = document.getElementById("restartLevelButton");
+const gameOverLevelSelectButton = document.getElementById("gameOverLevelSelectButton");
 
 let isSoundOn = true;
 
@@ -3130,12 +3146,13 @@ function returnToMainMenu() {
     animationFrameId = null;
   }
   levelCompleteModal.hidden = true;
+  gameOverModal.hidden = true;
   levelSelectScreen.hidden = true;
   gameScreen.hidden = true;
   mainMenu.hidden = false;
 }
 
-function openLevelSelectFromVictory() {
+function openLevelSelectFromModal() {
   stopCelebration();
   isGameRunning = false;
   if (animationFrameId !== null) {
@@ -3143,6 +3160,7 @@ function openLevelSelectFromVictory() {
     animationFrameId = null;
   }
   levelCompleteModal.hidden = true;
+  gameOverModal.hidden = true;
   gameScreen.hidden = true;
   renderLevelSelect();
   levelSelectScreen.hidden = false;
@@ -3158,7 +3176,11 @@ levelSelectBackButton.addEventListener("click", returnToMainMenu);
 
 // REPLAY LEVEL & BACK TO LEVEL SELECTION from victory modal
 replayLevelButton.addEventListener("click", () => startLevel(currentLevel));
-victoryLevelSelectButton.addEventListener("click", openLevelSelectFromVictory);
+victoryLevelSelectButton.addEventListener("click", openLevelSelectFromModal);
+
+// RESTART LEVEL & BACK TO LEVEL SELECTION from Game Over modal
+restartLevelButton.addEventListener("click", () => startLevel(currentLevel));
+gameOverLevelSelectButton.addEventListener("click", openLevelSelectFromModal);
 
 // NEXT LEVEL: advance Level 1 through Level 10
 nextLevelButton.addEventListener("click", () => {

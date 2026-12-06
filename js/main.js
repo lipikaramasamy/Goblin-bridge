@@ -383,6 +383,7 @@ const keys = {
 
 let isPreparingBridge = false;
 let bridgePreviewLength = 0;
+const MAX_BRIDGE_LENGTH = 320;
 let activePlatformIndex = 0;
 
 let isGameRunning = false;
@@ -490,9 +491,9 @@ function updatePlayer(dt) {
     }
   }
 
-  // Update bridge preview length while Spacebar is held
+  // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    bridgePreviewLength = Math.min(bridgePreviewLength + 220 * dt, 300);
+    bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, MAX_BRIDGE_LENGTH);
   } else {
     bridgePreviewLength = 0;
   }
@@ -557,7 +558,7 @@ function gameLoop(timestamp) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-// Keyboard controls: ArrowLeft/A, ArrowRight/D, and Spacebar to jump / preview bridge
+// Keyboard controls: ArrowLeft/A, ArrowRight/D, Spacebar to jump, and E to preview bridge
 window.addEventListener("keydown", (e) => {
   if (!isGameRunning) return;
 
@@ -565,10 +566,11 @@ window.addEventListener("keydown", (e) => {
     keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = true;
-  } else if (e.code === "Space" || e.key === " ") {
-    e.preventDefault();
+  } else if (e.key === "e" || e.key === "E") {
     isPreparingBridge = true;
-    if (!e.repeat && player.isOnGround) {
+  } else if ((e.code === "Space" || e.key === " ") && !e.repeat) {
+    e.preventDefault();
+    if (player.isOnGround) {
       player.vy = player.jumpForce;
       player.isOnGround = false;
     }
@@ -580,7 +582,7 @@ window.addEventListener("keyup", (e) => {
     keys.left = false;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
-  } else if (e.code === "Space" || e.key === " ") {
+  } else if (e.key === "e" || e.key === "E") {
     isPreparingBridge = false;
     bridgePreviewLength = 0;
   }

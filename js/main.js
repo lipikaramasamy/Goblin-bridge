@@ -2784,6 +2784,7 @@ function renderLevelSelect() {
   levelGrid.innerHTML = "";
   for (const lvl of LEVELS) {
     const unlocked = lvl.id <= highestUnlockedLevel;
+    const completed = lvl.id < highestUnlockedLevel;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "level-card-btn";
@@ -2795,12 +2796,23 @@ function renderLevelSelect() {
 
     const metaSpan = document.createElement("span");
     metaSpan.className = "level-card-meta";
-    metaSpan.textContent = unlocked
-      ? `Difficulty: ${lvl.difficulty}`
-      : `Difficulty: ${lvl.difficulty} • Locked`;
+    metaSpan.textContent = lvl.timer
+      ? `Difficulty: ${lvl.difficulty} • ${lvl.timer}s`
+      : `Difficulty: ${lvl.difficulty}`;
+
+    const statusSpan = document.createElement("span");
+    statusSpan.className = "level-card-status";
+    if (!unlocked) {
+      statusSpan.textContent = "Locked";
+    } else if (completed) {
+      statusSpan.textContent = "Completed • Replay";
+    } else {
+      statusSpan.textContent = "Unlocked • Play";
+    }
 
     btn.appendChild(titleSpan);
     btn.appendChild(metaSpan);
+    btn.appendChild(statusSpan);
 
     if (unlocked) {
       btn.addEventListener("click", () => startLevel(lvl.id));

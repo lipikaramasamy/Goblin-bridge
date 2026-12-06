@@ -313,6 +313,23 @@ main {
   color: #c9decb;
 }
 
+.level-card-status {
+  margin-top: 4px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background: rgba(112, 224, 0, 0.16);
+  color: #b5ff6b;
+  border: 1px solid rgba(112, 224, 0, 0.4);
+}
+
+.level-card-btn:disabled .level-card-status {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9aa89d;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
 #levelSelectBackButton {
   width: 100%;
   max-width: 240px;
@@ -324,6 +341,13 @@ main {
   border: 2px solid #b88a2e;
   border-radius: 999px;
   cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+#levelSelectBackButton:hover {
+  background: linear-gradient(180deg, #437756, #2b543b);
+  box-shadow: 0 0 14px rgba(244, 196, 48, 0.45);
+  transform: translateY(-2px);
 }
 
 @media (max-width: 600px) {

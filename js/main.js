@@ -436,6 +436,7 @@ const LEVELS = [
 ];
 
 const STORAGE_KEY = "goblinBridgeHighestUnlockedLevel";
+const LEVEL_RECORDS_KEY = "goblinBridgeLevelRecords";
 
 function loadUnlockedProgress() {
   try {
@@ -457,8 +458,32 @@ function saveUnlockedProgress(level) {
   }
 }
 
+function loadLevelRecords() {
+  try {
+    const raw = localStorage.getItem(LEVEL_RECORDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return parsed;
+      }
+    }
+  } catch (err) {
+    // Ignore storage errors
+  }
+  return {};
+}
+
+function saveLevelRecords(records) {
+  try {
+    localStorage.setItem(LEVEL_RECORDS_KEY, JSON.stringify(records));
+  } catch (err) {
+    // Ignore storage errors
+  }
+}
+
 let currentLevel = 1;
 let highestUnlockedLevel = loadUnlockedProgress();
+const levelRecords = loadLevelRecords();
 let platforms = [...LEVEL_1_PLATFORMS];
 
 // Player state (x is horizontal center, y is bottom/feet position)
@@ -774,7 +799,33 @@ function getBridgeStartX(length) {
   return p.x + p.width;
 }
 
+function calculateStars(level, remainingLives, remainingTime) {
+  if (level === 1) {
+    if (remainingLives === 3 && placedBridges.length > 0) return 3;
+    if (remainingLives >= 2) return 2;
+    return 1;
+  }
+  const totalTime = LEVELS[level - 1].timer || 60;
+  const timeRatio = remainingTime / totalTime;
+  if (remainingLives === 3 && timeRatio >= 0.45) return 3;
+  if (remainingLives >= 2 && timeRatio >= 0.2) return 2;
+  return 1;
+}
+
+function renderCompletionStars(earnedStars) {
+  starRatingDisplay.innerHTML = "";
+  for (let i = 1; i <= 3; i++) {
+    const star = document.createElement("span");
+    star.className = i <= earnedStars ? "star-icon earned" : "star-icon";
+    star.textContent = i <= earnedStars ? "★" : "☆";
+    star.style.animationDelay = `${i * 0.14}s`;
+    starRatingDisplay.appendChild(star);
+  }
+}
+
 function checkPortalReached() {
+  if (isLevelCompleted) return;
+
   const halfWidth = player.width / 2;
   const overlapsPortalX =
     player.x + halfWidth > PORTAL.x - PORTAL.radiusX &&
@@ -797,11 +848,22 @@ function checkPortalReached() {
         saveUnlockedProgress(highestUnlockedLevel);
       }
     }
-    renderLevelSelect();
 
-    const levelBonus = 100 + (placedBridges.length > 0 ? 50 : 0) + (currentLevel >= 2 ? Math.ceil(timeLeft) * 2 : 0);
-    score += levelBonus;
+    const timeBonus = currentLevel >= 2 ? Math.max(0, Math.ceil(timeLeft)) * 2 : 0;
+    const bridgeBonus = placedBridges.length > 0 ? 50 : 0;
+    const livesBonus = lives * 25;
+    const levelScore = 100 + bridgeBonus + livesBonus + timeBonus;
+    score += levelScore;
     updateHud();
+
+    const earnedStars = calculateStars(currentLevel, lives, timeLeft);
+    const prevRecord = levelRecords[currentLevel] || { bestScore: 0, bestStars: 0 };
+    levelRecords[currentLevel] = {
+      bestScore: Math.max(prevRecord.bestScore, levelScore),
+      bestStars: Math.max(prevRecord.bestStars, earnedStars)
+    };
+    saveLevelRecords(levelRecords);
+    renderLevelSelect();
 
     if (currentLevel === LEVELS.length) {
       completionTitle.textContent = "FINAL VICTORY! ALL 10 LEVELS COMPLETED!";
@@ -811,7 +873,9 @@ function checkPortalReached() {
       completionMessageText.textContent = "You reached the Golden Portal safely!";
     }
 
-    finalScoreText.textContent = `Final Score: ${score}`;
+    renderCompletionStars(earnedStars);
+    levelScoreText.textContent = `Level Score: +${levelScore} (Best: ${levelRecords[currentLevel].bestScore})`;
+    finalScoreText.textContent = `Total Score: ${score}`;
     if (currentLevel >= 2) {
       remainingTimeText.hidden = false;
       remainingTimeText.textContent = `Remaining Time: ${Math.max(0, Math.ceil(timeLeft))}s`;
@@ -1192,6 +1256,8 @@ function placeBridge() {
       width: bridgePreviewLength,
       height: 14
     });
+    score += 25;
+    updateHud();
   }
   isPreparingBridge = false;
   bridgePreviewLength = 0;
@@ -2802,7 +2868,9 @@ const levelCompleteModal = document.getElementById("levelCompleteModal");
 const celebrationCanvas = document.getElementById("celebrationCanvas");
 const celebrationCtx = celebrationCanvas.getContext("2d");
 const completionTitle = document.getElementById("completionTitle");
+const starRatingDisplay = document.getElementById("starRatingDisplay");
 const completionMessageText = document.querySelector(".completion-text");
+const levelScoreText = document.getElementById("levelScoreText");
 const finalScoreText = document.getElementById("finalScoreText");
 const remainingTimeText = document.getElementById("remainingTimeText");
 const nextLevelButton = document.getElementById("nextLevelButton");
@@ -3014,10 +3082,14 @@ function renderLevelSelect() {
       ? `Difficulty: ${lvl.difficulty} • ${lvl.timer}s`
       : `Difficulty: ${lvl.difficulty}`;
 
+    const record = levelRecords[lvl.id];
     const statusSpan = document.createElement("span");
     statusSpan.className = "level-card-status";
     if (!unlocked) {
       statusSpan.textContent = "Locked";
+    } else if (record && record.bestStars > 0) {
+      const starsStr = "★".repeat(record.bestStars) + "☆".repeat(3 - record.bestStars);
+      statusSpan.textContent = `${starsStr} • Best: ${record.bestScore}`;
     } else if (completed) {
       statusSpan.textContent = "Completed • Replay";
     } else {

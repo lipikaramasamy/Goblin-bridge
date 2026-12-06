@@ -399,6 +399,13 @@ const LEVEL_7_PLATFORMS = [
   { x: 720, y: 325, width: 160, height: 34 }
 ];
 
+const LEVEL_8_PLATFORMS = [
+  { x: 15, y: 340, width: 100, height: 28 },
+  { x: 320, y: 340, width: 90, height: 28 },
+  { x: 520, y: 285, width: 85, height: 28 },
+  { x: 805, y: 285, width: 85, height: 28 }
+];
+
 // Level metadata for all 10 levels
 const LEVELS = [
   { id: 1, name: "Forest Entrance", difficulty: "Easy", timer: null },
@@ -408,7 +415,7 @@ const LEVELS = [
   { id: 5, name: "Goblin Fortress", difficulty: "Very Hard", timer: 90 },
   { id: 6, name: "Haunted Swamp", difficulty: "Very Hard", timer: 100 },
   { id: 7, name: "Frozen Mountains", difficulty: "Expert", timer: 110 },
-  { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 85 },
+  { id: 8, name: "Sky Kingdom", difficulty: "Expert", timer: 120 },
   { id: 9, name: "Ancient Temple", difficulty: "Master", timer: 90 },
   { id: 10, name: "Shadow Kingdom", difficulty: "Final Boss", timer: 95 }
 ];
@@ -501,6 +508,13 @@ const fallingSnowballs = [
   { x: 450, y: -240, speed: 155, radius: 11 }
 ];
 
+// Level 8 moving sky platform and gentle wind zones
+const skyMovingPlatform = { x: 430, y: 312, width: 70, height: 22, baseY: 312, range: 32, speed: 1.8, prevY: 312 };
+const skyWindZones = [
+  { xStart: 130, xEnd: 305, forceX: 45 },
+  { xStart: 620, xEnd: 790, forceX: -45 }
+];
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -522,7 +536,7 @@ function updateHud() {
 function resetPlayer(level = 1) {
   currentLevel = level;
   const levelInfo = LEVELS[level - 1];
-  if (level === 1 || level >= 8) {
+  if (level === 1 || level >= 9) {
     platforms = [...LEVEL_1_PLATFORMS];
     player.x = 135;
     player.y = 320;
@@ -566,7 +580,7 @@ function resetPlayer(level = 1) {
     PORTAL.x = 825;
     PORTAL.y = 325;
     timeLeft = 100;
-  } else {
+  } else if (level === 7) {
     platforms = [...LEVEL_7_PLATFORMS];
     player.x = 70;
     player.y = 325;
@@ -575,6 +589,15 @@ function resetPlayer(level = 1) {
     timeLeft = 110;
     fallingSnowballs[0].y = -20;
     fallingSnowballs[1].y = -240;
+  } else {
+    platforms = [...LEVEL_8_PLATFORMS];
+    player.x = 55;
+    player.y = 340;
+    PORTAL.x = 852;
+    PORTAL.y = 285;
+    timeLeft = 120;
+    skyMovingPlatform.y = skyMovingPlatform.baseY;
+    skyMovingPlatform.prevY = skyMovingPlatform.baseY;
   }
 
   player.vx = 0;
@@ -601,7 +624,10 @@ function resetPlayer(level = 1) {
 }
 
 function resolveSurfaceCollisions(prevBottom, halfWidth) {
-  const landingSurfaces = [...platforms, ...placedBridges];
+  const landingSurfaces =
+    currentLevel === 8
+      ? [...platforms, ...placedBridges, skyMovingPlatform]
+      : [...platforms, ...placedBridges];
 
   for (let i = 0; i < landingSurfaces.length; i++) {
     const surface = landingSurfaces[i];
@@ -611,7 +637,7 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
     const surfaceTop = surface.y;
 
     const withinSurfaceX = playerRight > surface.x && playerLeft < surface.x + surface.width;
-    const fallingOntoTop = player.vy >= 0 && prevBottom <= surfaceTop + 4 && playerBottom >= surfaceTop;
+    const fallingOntoTop = player.vy >= 0 && prevBottom <= surfaceTop + 6 && playerBottom >= surfaceTop;
 
     if (withinSurfaceX && fallingOntoTop) {
       player.y = surfaceTop;
@@ -626,8 +652,13 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
 }
 
 function getRequiredBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 8) {
+  if (currentLevel === 1 || currentLevel >= 9) {
     return MIN_BRIDGE_LENGTH;
+  }
+  if (currentLevel === 8) {
+    if (activePlatformIndex === 0) return 205;
+    if (activePlatformIndex === 2) return 200;
+    return 9999;
   }
   const current = platforms[activePlatformIndex];
   const next = platforms[activePlatformIndex + 1];
@@ -635,17 +666,18 @@ function getRequiredBridgeLength() {
 }
 
 function getMaxBridgeLength() {
-  if (currentLevel === 1 || currentLevel >= 8) return MAX_BRIDGE_LENGTH;
+  if (currentLevel === 1 || currentLevel >= 9) return MAX_BRIDGE_LENGTH;
   if (currentLevel === 2) return 220;
   if (currentLevel === 3) return 260;
   if (currentLevel === 4) return 240;
   if (currentLevel === 5) return 185;
+  if (currentLevel === 8) return 245;
   return 240;
 }
 
 function getBridgeStartX(length) {
   const p = platforms[activePlatformIndex];
-  if (currentLevel === 1 || currentLevel >= 8) {
+  if (currentLevel === 1 || currentLevel >= 9) {
     return activePlatformIndex === 0 ? p.x + p.width : p.x - length;
   }
   return p.x + p.width;
@@ -702,7 +734,7 @@ function respawnActiveLevelPlayer() {
     player.x = 80;
   } else if (currentLevel === 4) {
     player.x = 65;
-  } else if (currentLevel === 5) {
+  } else if (currentLevel === 5 || currentLevel === 8) {
     player.x = 55;
   } else {
     player.x = 70;
@@ -723,7 +755,7 @@ function respawnActiveLevelPlayer() {
 }
 
 function checkLevelHazards() {
-  if (currentLevel < 2 || currentLevel >= 8 || isLevelCompleted) return;
+  if (currentLevel < 2 || currentLevel >= 9 || isLevelCompleted) return;
 
   let hitHazard = player.y >= 435;
   const halfWidth = player.width / 2;
@@ -896,7 +928,16 @@ function updatePlayer(dt) {
     }
     player.x += player.vx * dt;
   } else {
-    player.x += direction * player.speed * dt;
+    let windOffset = 0;
+    if (currentLevel === 8) {
+      for (const wz of skyWindZones) {
+        if (player.x >= wz.xStart && player.x <= wz.xEnd) {
+          windOffset = wz.forceX;
+          break;
+        }
+      }
+    }
+    player.x += (direction * player.speed + windOffset) * dt;
   }
 
   // Prevent walking off the outer edges when standing on the outer platforms
@@ -948,7 +989,10 @@ function updatePlayer(dt) {
 
   // Update bridge preview length smoothly while E is held
   if (isPreparingBridge) {
-    if (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) {
+    const noBridgeHere =
+      (currentLevel >= 2 && currentLevel <= 7 && activePlatformIndex >= platforms.length - 1) ||
+      (currentLevel === 8 && (activePlatformIndex === 1 || activePlatformIndex >= platforms.length - 1));
+    if (noBridgeHere) {
       bridgePreviewLength = 0;
     } else {
       bridgePreviewLength = Math.min(bridgePreviewLength + 200 * dt, getMaxBridgeLength());
@@ -1853,8 +1897,128 @@ function drawFrozenObstacles() {
   }
 }
 
+// Level 8 Sky Kingdom visuals
+function drawSkyIsland(x, y, w, h, hasCastle) {
+  // Island rocky underside
+  ctx.fillStyle = "#6c757d";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w * 0.65, y + h);
+  ctx.lineTo(x + w * 0.3, y + h * 0.85);
+  ctx.closePath();
+  ctx.fill();
+
+  // Grassy top
+  ctx.fillStyle = "#52b788";
+  ctx.fillRect(x - 3, y - 5, w + 6, 8);
+
+  // Small waterfall off island edge
+  ctx.fillStyle = "rgba(144, 224, 239, 0.7)";
+  ctx.fillRect(x + w * 0.72, y + 2, 10, h * 1.4);
+
+  if (hasCastle) {
+    ctx.fillStyle = "#e9ecef";
+    ctx.fillRect(x + w * 0.25, y - 34, w * 0.45, 29);
+    ctx.fillStyle = "#f4c430";
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.25, y - 34);
+    ctx.lineTo(x + w * 0.47, y - 56);
+    ctx.lineTo(x + w * 0.7, y - 34);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawSkyKingdomBackground() {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, "#1d4e89");
+  skyGrad.addColorStop(0.55, "#4ea8de");
+  skyGrad.addColorStop(1, "#caf0f8");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant floating islands & sky castles
+  drawSkyIsland(110, 145, 95, 42, true);
+  drawSkyIsland(430, 115, 110, 48, false);
+  drawSkyIsland(710, 150, 105, 45, true);
+
+  // Fluffy cloud sea at the bottom
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  for (let cx = 20; cx <= 900; cx += 65) {
+    ctx.beginPath();
+    ctx.arc(cx, 462, 42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillRect(0, 455, canvas.width, 45);
+}
+
+function drawSkyPlatform(x, y, width, height) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  // White-gold marble platform
+  ctx.fillStyle = "#e9ecef";
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = "#f4c430";
+  ctx.fillRect(x - 2, y, width + 4, 6);
+}
+
+function drawSkyWindZones() {
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = 2;
+  for (const wz of skyWindZones) {
+    const dir = wz.forceX > 0 ? 1 : -1;
+    for (let i = 0; i < 3; i++) {
+      const offset = ((elapsedTime * 70 + i * 55) % (wz.xEnd - wz.xStart));
+      const sx = dir > 0 ? wz.xStart + offset : wz.xEnd - offset;
+      const sy = 215 + i * 42;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + dir * 24, sy);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawSkyPalacePortal(x, groundY) {
+  const centerY = groundY - 36;
+  const aura = ctx.createRadialGradient(x, centerY, 8, x, centerY, 54);
+  aura.addColorStop(0, "rgba(255, 250, 205, 0.95)");
+  aura.addColorStop(0.5, "rgba(244, 196, 48, 0.5)");
+  aura.addColorStop(1, "rgba(244, 196, 48, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(x, centerY, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 22, 32, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.ellipse(x, centerY, 17, 27, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 // Draw the complete scene for the active level
 function drawScene() {
+  if (currentLevel === 8) {
+    drawSkyKingdomBackground();
+    drawSkyWindZones();
+    platforms.forEach((p) => drawSkyPlatform(p.x, p.y, p.width, p.height));
+    drawSkyPlatform(skyMovingPlatform.x, skyMovingPlatform.y, skyMovingPlatform.width, skyMovingPlatform.height);
+    drawPlacedBridges();
+    drawBridgePreview();
+    drawSkyPalacePortal(PORTAL.x, PORTAL.y);
+    drawPlayer(player.x, player.y);
+    drawMagicalParticles();
+    return;
+  }
+
   if (currentLevel === 7) {
     drawFrozenMountainsBackground();
     platforms.forEach((p) => drawIcyPlatform(p.x, p.y, p.width, p.height));
@@ -1925,7 +2089,7 @@ function drawScene() {
   drawForestLayer();
   drawRiver();
 
-  if (currentLevel === 1 || currentLevel >= 8) {
+  if (currentLevel === 1 || currentLevel >= 9) {
     platforms.forEach((p) => drawPlatform(p.x, p.y, p.width, p.height));
     drawPlacedBridges();
     drawBridgePreview();
@@ -2004,6 +2168,18 @@ function gameLoop(timestamp) {
         if (sb.y - sb.radius > canvas.height) {
           sb.y = -20;
         }
+      }
+    } else if (currentLevel === 8) {
+      skyMovingPlatform.prevY = skyMovingPlatform.y;
+      skyMovingPlatform.y =
+        skyMovingPlatform.baseY + Math.sin(elapsedTime * skyMovingPlatform.speed) * skyMovingPlatform.range;
+      const onSkyMover =
+        player.isOnGround &&
+        player.x + player.width / 2 > skyMovingPlatform.x &&
+        player.x - player.width / 2 < skyMovingPlatform.x + skyMovingPlatform.width &&
+        Math.abs(player.y - skyMovingPlatform.prevY) <= 6;
+      if (onSkyMover) {
+        player.y += skyMovingPlatform.y - skyMovingPlatform.prevY;
       }
     }
 

@@ -22,11 +22,12 @@ header {
 }
 
 h1 {
-  font-size: 2.5rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.6rem;
   color: #f4c430;
-  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8), 0 0 18px rgba(244, 196, 48, 0.28);
   margin-bottom: 8px;
-  letter-spacing: 1px;
+  letter-spacing: 2px;
 }
 
 header p {
@@ -45,15 +46,44 @@ main {
   display: none !important;
 }
 
+@keyframes screenFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
 .main-menu {
   width: 100%;
   max-width: 460px;
-  padding: 36px 28px;
+  padding: 38px 28px;
   text-align: center;
-  background: linear-gradient(180deg, rgba(24, 54, 39, 0.95), rgba(10, 26, 18, 0.98));
-  border: 3px solid #6b4226;
-  border-radius: 14px;
-  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75);
+  background: linear-gradient(180deg, rgba(24, 54, 39, 0.96), rgba(10, 26, 18, 0.99));
+  border: 3px solid #7d4e2d;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), inset 0 0 28px rgba(244, 196, 48, 0.08);
+  animation: screenFadeSlide 0.28s ease-out;
+}
+
+#playButton {
+  background: linear-gradient(180deg, #4b8b3b, #2b5e22);
+  border-color: #ffd700;
+  font-weight: 700;
+}
+
+#playButton:hover {
+  background: linear-gradient(180deg, #5da34a, #36732b);
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.55);
 }
 
 .menu-content {
@@ -112,6 +142,7 @@ main {
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  animation: screenFadeSlide 0.25s ease-out;
 }
 
 .game-hud {
@@ -417,6 +448,7 @@ main {
 .level-select-screen {
   width: 100%;
   max-width: 780px;
+  animation: screenFadeSlide 0.28s ease-out;
 }
 
 .level-select-card {
@@ -520,6 +552,7 @@ main {
 .settings-screen {
   width: 100%;
   max-width: 540px;
+  animation: screenFadeSlide 0.28s ease-out;
 }
 
 .settings-list {
@@ -608,12 +641,25 @@ main {
 }
 
 @media (max-width: 600px) {
-  h1 {
-    font-size: 1.8rem;
+  body {
+    padding: 12px;
   }
 
-  .main-menu {
-    padding: 26px 18px;
+  h1 {
+    font-size: 1.9rem;
+  }
+
+  .main-menu,
+  .level-select-card {
+    padding: 24px 16px;
+  }
+
+  .level-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .setting-row input[type="range"] {
+    width: 100%;
   }
 
   .game-hud {
@@ -626,13 +672,18 @@ main {
     font-size: 1.15rem;
   }
 
-  .hud-badge {
+  .hud-badge,
+  .hud-pause-btn {
     font-size: 0.8rem;
-    padding: 4px 10px;
+    padding: 5px 10px;
   }
 
   .main-menu button,
-  #backButton {
+  #backButton,
+  .completion-buttons button,
+  .settings-actions button,
+  #levelSelectBackButton {
+    min-height: 44px;
     font-size: 0.95rem;
   }
 }

@@ -388,6 +388,9 @@ const MAX_BRIDGE_LENGTH = 320;
 let activePlatformIndex = 0;
 const placedBridges = [];
 
+const PORTAL = { x: 775, y: 320, radiusX: 24, height: 64 };
+let isLevelCompleted = false;
+
 let isGameRunning = false;
 let animationFrameId = null;
 let lastTimestamp = 0;
@@ -403,6 +406,10 @@ function resetPlayer() {
   bridgePreviewLength = 0;
   activePlatformIndex = 0;
   placedBridges.length = 0;
+  isLevelCompleted = false;
+  if (levelCompleteModal) {
+    levelCompleteModal.hidden = true;
+  }
 }
 
 function resolveSurfaceCollisions(prevBottom, halfWidth) {
@@ -430,7 +437,31 @@ function resolveSurfaceCollisions(prevBottom, halfWidth) {
   }
 }
 
+function checkPortalReached() {
+  const halfWidth = player.width / 2;
+  const overlapsPortalX =
+    player.x + halfWidth > PORTAL.x - PORTAL.radiusX &&
+    player.x - halfWidth < PORTAL.x + PORTAL.radiusX;
+  const overlapsPortalY =
+    player.y > PORTAL.y - PORTAL.height &&
+    player.y - player.height < PORTAL.y;
+
+  if (overlapsPortalX && overlapsPortalY) {
+    isLevelCompleted = true;
+    keys.left = false;
+    keys.right = false;
+    isPreparingBridge = false;
+    bridgePreviewLength = 0;
+
+    const finalScore = 100 + (placedBridges.length > 0 ? 50 : 0);
+    finalScoreText.textContent = `Final Score: ${finalScore}`;
+    levelCompleteModal.hidden = false;
+  }
+}
+
 function updatePlayer(dt) {
+  if (isLevelCompleted) return;
+
   const halfWidth = player.width / 2;
   const firstPlatform = platforms[0];
   const secondPlatform = platforms[1];
@@ -514,6 +545,8 @@ function updatePlayer(dt) {
     player.y = canvas.height;
     player.vy = 0;
   }
+
+  checkPortalReached();
 }
 
 // Place a permanent wooden bridge if the preview reaches the next platform
@@ -657,8 +690,23 @@ const levelButton = document.getElementById("levelButton");
 const instructionsButton = document.getElementById("instructionsButton");
 const soundButton = document.getElementById("soundButton");
 const backButton = document.getElementById("backButton");
+const levelCompleteModal = document.getElementById("levelCompleteModal");
+const finalScoreText = document.getElementById("finalScoreText");
+const nextLevelButton = document.getElementById("nextLevelButton");
+const completionBackButton = document.getElementById("completionBackButton");
 
 let isSoundOn = true;
+
+function returnToMainMenu() {
+  isGameRunning = false;
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  levelCompleteModal.hidden = true;
+  gameScreen.hidden = true;
+  mainMenu.hidden = false;
+}
 
 // PLAY GAME: hide menu, show game screen, and start the game loop
 playButton.addEventListener("click", () => {
@@ -674,14 +722,12 @@ playButton.addEventListener("click", () => {
 });
 
 // BACK TO MENU: stop game loop, hide game screen, and return to main menu
-backButton.addEventListener("click", () => {
-  isGameRunning = false;
-  if (animationFrameId !== null) {
-    cancelAnimationFrame(animationFrameId);
-    animationFrameId = null;
-  }
-  gameScreen.hidden = true;
-  mainMenu.hidden = false;
+backButton.addEventListener("click", returnToMainMenu);
+completionBackButton.addEventListener("click", returnToMainMenu);
+
+// NEXT LEVEL: Level 2 coming soon
+nextLevelButton.addEventListener("click", () => {
+  alert("Level 2 is coming soon!");
 });
 
 // SELECT LEVEL: temporary Coming Soon message
